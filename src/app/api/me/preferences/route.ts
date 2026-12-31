@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { User } from "@/lib/models";
 
 const prefSchema = z.object({
@@ -17,7 +16,6 @@ const empty = { species: [], breeds: [], budget_max: null, locations: [] };
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
     const u = await User.findById(user.userId).select("preferences").lean<{ preferences?: typeof empty }>();
     return NextResponse.json({ preferences: u?.preferences ?? empty });
   } catch (err) {
@@ -31,7 +29,6 @@ export async function PUT(req: NextRequest) {
     const user = await requireAuth(req);
     const parsed = await parseJson(req, prefSchema);
     if (parsed instanceof NextResponse) return parsed;
-    await connectDB();
     const current = await User.findById(user.userId).select("preferences").lean<{ preferences?: typeof empty }>();
     const merged = {
       species: parsed.species ?? current?.preferences?.species ?? [],

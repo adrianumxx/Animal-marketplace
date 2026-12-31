@@ -1,7 +1,8 @@
+import { appUrl } from "@/lib/app-url";
 import type { MetadataRoute } from "next";
 import { getActiveListingIds, getSpeciesList, getBreedSlugs } from "@/lib/public-data";
 
-const BASE = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const BASE = appUrl();
 const LOCALES = ["en", "fr", "nl"];
 const STATIC = ["", "/search", "/breeders", "/shelters", "/vets", "/pricing", "/how-it-works"];
 

@@ -7,7 +7,6 @@ import { escapeRegex, parsePageSize, parsePositiveInt } from "@/lib/listing-rule
 import { CONFIRM_EMAIL, mailReady } from "@/lib/mail";
 import { endOldPromotions } from "@/lib/promotions";
 import { APPROVAL_NEEDED, isAdBlocked } from "@/lib/selling";
-import { connectDB } from "@/lib/mongodb";
 import { Breed, Listing, Species, SellerProfile, ShelterProfile } from "@/lib/models";
 
 const listingStatusSchema = z.enum(["draft", "pending_review", "active", "sold", "expired", "archived"]);
@@ -45,7 +44,6 @@ const listingCreateSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    await connectDB();
     const user = await getAuthUser(req);
     const sp = req.nextUrl.searchParams;
 
@@ -163,7 +161,6 @@ export async function POST(req: NextRequest) {
       throw e;
     }
 
-    await connectDB();
     const owner = isAdoption
       ? await ShelterProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>()
       : await SellerProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>();

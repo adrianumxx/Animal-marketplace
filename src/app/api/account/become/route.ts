@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile, ShelterProfile, VetProfile } from "@/lib/models";
 import { canAddCapability } from "@/lib/roles";
 import type { Capability } from "@/lib/plans";
@@ -26,11 +25,10 @@ export async function POST(req: NextRequest) {
     if (parsed instanceof NextResponse) return parsed;
     const { capability, breeder, business_name, country } = parsed;
 
-    await connectDB();
     const user = await User.findById(auth.userId);
     if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-    const caps: Capability[] = user.capabilities ?? [];
+    const caps: Capability[] = (user.capabilities ?? []) as Capability[];
     if (caps.includes(capability)) return NextResponse.json({ error: "Capability already active" }, { status: 409 });
     if (!canAddCapability(caps, capability)) {
       return NextResponse.json({ error: "This combination is not allowed (seller and vet are mutually exclusive)" }, { status: 400 });

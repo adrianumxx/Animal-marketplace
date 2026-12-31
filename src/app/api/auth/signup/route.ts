@@ -2,7 +2,6 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { parseJson, rateLimit } from "@/lib/api-guard";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile, VetProfile, ShelterProfile } from "@/lib/models";
 import { sendAccountLink } from "@/lib/account-links";
 import { mailReady } from "@/lib/mail";
@@ -31,7 +30,6 @@ export async function POST(req: NextRequest) {
     if (parsed instanceof NextResponse) return parsed;
     const { email, password, full_name, role, business_name, country, locale } = parsed;
 
-    await connectDB();
 
     const existing = await User.findOne({ email }).lean();
     if (existing) return NextResponse.json({ error: "Email already registered" }, { status: 409 });

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireSeller } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { BuyerNote } from "@/lib/models";
 
 const createSchema = z.object({
@@ -24,7 +23,6 @@ export async function GET(req: NextRequest) {
     const buyerId = req.nextUrl.searchParams.get("buyer_user_id");
     if (!email && !buyerId) return NextResponse.json({ error: "buyer_email or buyer_user_id required" }, { status: 400 });
 
-    await connectDB();
     const filter: Record<string, unknown> = { author_id: user.userId };
     if (email) filter.buyer_email = email.toLowerCase();
     if (buyerId && /^[a-f0-9]{24}$/i.test(buyerId)) filter.buyer_user_id = buyerId;
@@ -44,7 +42,6 @@ export async function POST(req: NextRequest) {
     if (!parsed.buyer_email && !parsed.buyer_user_id) {
       return NextResponse.json({ error: "buyer_email or buyer_user_id required" }, { status: 400 });
     }
-    await connectDB();
     const note = await BuyerNote.create({
       author_id: user.userId,
       buyer_email: parsed.buyer_email ?? null,

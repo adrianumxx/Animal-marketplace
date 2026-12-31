@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { User, Species, Listing, Favorite, RecentlyViewed } from "@/lib/models";
 import { formatListing, LISTING_POPULATE } from "@/lib/listing-format";
 
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
-    await connectDB();
 
     const filter: Record<string, unknown> = { status: "active" };
     let speciesSlugs: string[] = [];

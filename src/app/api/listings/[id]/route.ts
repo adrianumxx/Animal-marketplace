@@ -4,7 +4,6 @@ import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
 import { CONFIRM_EMAIL, mailReady } from "@/lib/mail";
 import { APPROVAL_NEEDED, isAdBlocked } from "@/lib/selling";
-import { connectDB } from "@/lib/mongodb";
 import { Deal, Inquiry, Listing, RecentlyViewed } from "@/lib/models";
 import { mergeLocalized, nextListingStatus } from "@/lib/listing-rules";
 import { formatListing, LISTING_POPULATE, listingImageSchema, MAX_LISTING_IMAGES } from "@/lib/listing-format";
@@ -46,7 +45,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     if (!isOid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
     const user = await getAuthUser(req);
-    await connectDB();
 
     const doc = await Listing.findById(id).populate(LISTING_POPULATE);
     if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -102,7 +100,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await connectDB();
     const owned = await assertOwner(id, user.userId);
     if (!owned) return NextResponse.json({ error: "Not found or forbidden" }, { status: 403 });
 
@@ -146,7 +143,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await connectDB();
     const owned = await assertOwner(id, user.userId);
     if (!owned) return NextResponse.json({ error: "Not found or forbidden" }, { status: 403 });
 

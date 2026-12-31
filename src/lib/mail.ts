@@ -1,4 +1,4 @@
-import { isLocalDatabase } from "@/lib/deal-rules";
+import { isLocalSite } from "@/lib/deal-rules";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const TIMEOUT_MS = 10_000;
@@ -10,7 +10,7 @@ const provider = () => {
   const from = process.env.MAIL_FROM;
   return key && from && !key.includes("placeholder") ? { key, from } : null;
 };
-const isLocal = () => isLocalDatabase(process.env.MONGODB_URI);
+const isLocal = () => isLocalSite(process.env.APP_URL);
 
 /** Without a provider, emails can only be read in the server log of a local test copy. */
 export const mailReady = () => Boolean(provider()) || isLocal();

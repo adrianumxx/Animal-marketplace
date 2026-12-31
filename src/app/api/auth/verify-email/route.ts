@@ -4,7 +4,6 @@ import { sendAccountLink, verifyEmail } from "@/lib/account-links";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
 import { mailReady } from "@/lib/mail";
-import { connectDB } from "@/lib/mongodb";
 
 const confirmSchema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) });
 const sendSchema = z.object({ locale: z.enum(["en", "fr", "nl"]).default("en") });
@@ -33,7 +32,6 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
     const parsed = await parseJson(req, confirmSchema);
     if (parsed instanceof NextResponse) return parsed;
-    await connectDB();
     if (!(await verifyEmail(parsed.token))) return NextResponse.json({ error: "This link has expired or was already used" }, { status: 400 });
     return NextResponse.json({ success: true });
   } catch (err) {

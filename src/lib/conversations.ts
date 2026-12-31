@@ -1,17 +1,16 @@
-import { SellerProfile, ShelterProfile, VetProfile } from "@/lib/models";
 
 export const CONVERSATION_POPULATE = [
   {
     path: "listing_id",
     select: "title seller_id shelter_id",
     populate: [
-      { path: "seller_id", model: SellerProfile, select: "business_name" },
-      { path: "shelter_id", model: ShelterProfile, select: "organization_name" },
+      { path: "seller_id", select: "business_name" },
+      { path: "shelter_id", select: "organization_name" },
     ],
   },
-  { path: "seller_id", model: SellerProfile, select: "business_name" },
-  { path: "shelter_id", model: ShelterProfile, select: "organization_name" },
-  { path: "vet_id", model: VetProfile, select: "business_name clinic_name" },
+  { path: "seller_id", select: "business_name" },
+  { path: "shelter_id", select: "organization_name" },
+  { path: "vet_id", select: "business_name clinic_name" },
 ];
 
 interface ProfileRef { business_name?: string; clinic_name?: string; organization_name?: string }

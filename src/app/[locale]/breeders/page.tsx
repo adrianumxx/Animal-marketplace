@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { getTranslations } from "next-intl/server";
 import { MapPin, Star } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -39,7 +39,7 @@ export default async function BreedersPage({ params }: Props) {
               return (
                 <Link key={seller.id} href={`/${locale}/breeders/${seller.slug}`} className="listing-card bg-[var(--t-surface)] rounded-2xl border border-[var(--t-border)] p-6">
                   <div className="flex items-center gap-4">
-                    {photo ? <Image src={photo} alt="" width={56} height={56} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                    {photo ? <Photo src={photo} alt="" width={56} height={56} className="w-14 h-14 rounded-xl object-cover shrink-0" />
                       : <div aria-hidden className="w-14 h-14 rounded-xl shrink-0 bg-[var(--color-accent-strong)] text-white text-xl font-bold flex items-center justify-center">{seller.business_name.charAt(0)}</div>}
                     <div className="min-w-0">
                       <h2 className="font-bold text-[var(--t-text)] truncate">{seller.business_name}</h2>

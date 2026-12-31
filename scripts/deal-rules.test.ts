@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowedActions, dealAmounts, holdUntil, isExpired, isLocalDatabase, isOpen, isReserving, nextDealStatus, respondBy, type DealStatus } from "../src/lib/deal-rules.ts";
+import { allowedActions, dealAmounts, holdUntil, isExpired, isLocalSite, isOpen, isReserving, nextDealStatus, respondBy, type DealStatus } from "../src/lib/deal-rules.ts";
 
 const NOW = new Date("2026-12-31T12:00:00Z");
 const LATER = new Date("2027-02-01T12:00:00Z");
@@ -67,12 +67,13 @@ test("the money is held for 60 days", () => {
 });
 
 test("simulated payments run only on a local database", () => {
-  assert.equal(isLocalDatabase("mongodb://127.0.0.1:27217/"), true);
-  assert.equal(isLocalDatabase("mongodb://localhost/pawtrust"), true);
-  assert.equal(isLocalDatabase("mongodb+srv://u:p@c.mongodb.net/pawtrust_test"), false);
-  assert.equal(isLocalDatabase("mongodb://localhost:p@c.mongodb.net/pawtrust"), false);
-  assert.equal(isLocalDatabase("mongodb://127.0.0.1,db.example.com/pawtrust"), false);
-  assert.equal(isLocalDatabase(undefined), false);
+  assert.equal(isLocalSite("http://localhost:3000"), true);
+  assert.equal(isLocalSite("http://127.0.0.1:3100"), true);
+  assert.equal(isLocalSite("https://animal.colvmn.eu"), false);
+  assert.equal(isLocalSite("https://localhost.example.com"), false);
+  assert.equal(isLocalSite("https://localhost@example.com"), false);
+  assert.equal(isLocalSite("localhost"), false);
+  assert.equal(isLocalSite(undefined), false);
 });
 
 test("only the owner uses the handover code, and only while the payment is on hold", () => {

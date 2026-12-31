@@ -1,4 +1,4 @@
-import { isLocalDatabase } from "@/lib/deal-rules";
+import { isLocalSite } from "@/lib/deal-rules";
 
 /** Turn on only once a real checkout exists: no part of the app charges money yet. */
 export function paymentsEnabled(): boolean {
@@ -10,5 +10,5 @@ export const chargesMode = () => safeDealMode();
 
 /** "test" simulates payments; there is no live mode until a payment provider is connected. */
 export function safeDealMode(): "off" | "test" {
-  return process.env.SAFE_DEAL_MODE === "test" && isLocalDatabase(process.env.MONGODB_URI) ? "test" : "off";
+  return process.env.SAFE_DEAL_MODE === "test" && isLocalSite(process.env.APP_URL) ? "test" : "off";
 }

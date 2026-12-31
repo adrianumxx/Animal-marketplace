@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { PUBLIC_LISTING_SUMMARY } from "@/lib/listing-format";
-import { connectDB } from "@/lib/mongodb";
 import { RecentlyViewed } from "@/lib/models";
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
     const rows = await RecentlyViewed.find({ user_id: user.userId })
       .sort({ viewed_at: -1 })
       .limit(12)
@@ -23,7 +21,6 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
     await RecentlyViewed.deleteMany({ user_id: user.userId });
     return NextResponse.json({ success: true });
   } catch (err) {

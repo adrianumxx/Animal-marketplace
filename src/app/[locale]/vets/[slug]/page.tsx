@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CalendarCheck, Globe, MapPin, Phone, Star, UserCheck, Video } from "lucide-react";
@@ -40,7 +40,7 @@ export default async function VetProfilePage({ params }: Props) {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
       <header className={`${CARD} flex flex-col sm:flex-row gap-5`}>
-        {vet.avatar_url ? <Image src={vet.avatar_url} alt="" width={80} height={80} className="w-20 h-20 rounded-2xl object-cover shrink-0" />
+        {vet.avatar_url ? <Photo src={vet.avatar_url} alt="" width={80} height={80} className="w-20 h-20 rounded-2xl object-cover shrink-0" />
           : <div aria-hidden className="w-20 h-20 rounded-2xl shrink-0 bg-[var(--color-accent-strong)] text-white text-3xl font-bold flex items-center justify-center">{vet.business_name.charAt(0)}</div>}
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold text-[var(--t-text)]">{vet.business_name}</h1>

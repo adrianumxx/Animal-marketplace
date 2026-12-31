@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { parseJson, rateLimit } from "@/lib/api-guard";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile } from "@/lib/models";
 import { signToken, SESSION_COOKIE } from "@/lib/jwt";
 
@@ -20,7 +19,6 @@ export async function POST(req: NextRequest) {
     if (parsed instanceof NextResponse) return parsed;
     const { email, password } = parsed;
 
-    await connectDB();
 
     const user = await User.findOne({ email }).select("+password_hash");
     if (!user || !user.password_hash) {

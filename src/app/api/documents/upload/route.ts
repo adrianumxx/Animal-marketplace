@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { SellerProfile, Listing, ListingDocument } from "@/lib/models";
-import { hasCloudinary, uploadBuffer } from "@/lib/cloudinary";
+import { FileError, saveFile } from "@/lib/files";
 
 const oid = z.string().regex(/^[a-f0-9]{24}$/i);
 const uploadSchema = z.object({
@@ -14,12 +13,8 @@ const uploadSchema = z.object({
   file_base64: z.string().min(32).max(12_000_000),
 });
 
-function decodeMime(input: string) {
-  const match = input.match(/^data:([^;]+);base64,(.+)$/);
-  const mimeType = match?.[1] ?? "application/pdf";
-  const payload = match?.[2] ?? input;
-  return { bytes: Buffer.from(payload, "base64"), mimeType };
-}
+/** Accepts the text with or without its "data:...;base64," start. */
+const decode = (input: string) => new Uint8Array(Buffer.from(input.slice(input.indexOf(",") + 1), "base64"));
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,7 +24,6 @@ export async function POST(req: NextRequest) {
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await connectDB();
     const seller = await SellerProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>();
     if (!seller) return NextResponse.json({ error: "Seller profile not found" }, { status: 404 });
 
@@ -42,19 +36,12 @@ export async function POST(req: NextRequest) {
       if (!owned) return NextResponse.json({ error: "Listing not found or forbidden" }, { status: 403 });
     }
 
-    const { bytes, mimeType } = decodeMime(file_base64);
-    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
-      return NextResponse.json({ error: "Unsupported document type" }, { status: 400 });
-    }
+    const bytes = decode(file_base64);
     if (bytes.length > 8 * 1024 * 1024) {
       return NextResponse.json({ error: "Document exceeds 8MB limit" }, { status: 400 });
     }
 
-    // Never record a document whose file was not stored: an admin could approve something nobody can open.
-    if (!hasCloudinary()) {
-      return NextResponse.json({ error: "Document storage is not configured" }, { status: 503 });
-    }
-    const { url: fileUrl } = await uploadBuffer(bytes, { folder: "pawtrust/documents", resourceType: "auto" });
+    const { url: fileUrl, mimeType } = await saveFile({ ownerId: user.userId, purpose: "document", bytes });
 
     const created = await ListingDocument.create({
       seller_id: seller._id,
@@ -84,6 +71,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ document, message: "Document uploaded. Verification pending." }, { status: 201 });
   } catch (err) {
+    if (err instanceof FileError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error(err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

@@ -1,3 +1,4 @@
+import { deleteFilesOf } from "@/lib/files";
 import {
   BuyerNote, Deal, Donation, Favorite, Inquiry, Listing, ListingDocument, Message, Notification, Purchase, RecentlyViewed, Review, SavedSearch,
   SellerProfile, ShelterProfile, User, VetProfile,
@@ -52,7 +53,7 @@ export async function deleteAccount(userId: string, email: string): Promise<void
     BuyerNote.deleteMany({ $or: [{ author_id: userId }, { buyer_user_id: userId }, { buyer_email: email }] }),
     Inquiry.updateMany({ $or: [{ buyer_user_id: userId }, { buyer_email: email }] }, { $set: { buyer_name: REMOVED, buyer_email: REMOVED, buyer_phone: null, message: REMOVED } }),
     Message.updateMany({ sender_id: userId }, { $set: { body: REMOVED } }),
-    deleteReviewsOf(userId, ownTargets),
+    deleteReviewsOf(userId, ownTargets), deleteFilesOf(userId),
     Donation.updateMany({ donor_user_id: userId }, { $set: { donor_name: REMOVED, donor_email: null, message: null } }),
   ]);
 }

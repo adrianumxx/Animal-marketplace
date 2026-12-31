@@ -2,7 +2,6 @@ import { rateLimit } from "@/lib/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile } from "@/lib/models";
 import { effectiveRole } from "@/lib/roles";
 import type { Capability } from "@/lib/plans";
@@ -17,7 +16,6 @@ export async function PATCH(req: NextRequest) {
   if (typeof body.full_name === "string") set.full_name = body.full_name.slice(0, 120);
   if (typeof body.avatar_url === "string" && (body.avatar_url === "" || isAllowedImageUrl(body.avatar_url))) set.avatar_url = body.avatar_url.slice(0, 400);
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
-  await connectDB();
   await User.updateOne({ _id: payload.userId }, { $set: set });
   return NextResponse.json({ success: true });
 }
@@ -26,7 +24,6 @@ export async function GET(req: NextRequest) {
   const payload = await getAuthUser(req);
   if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  await connectDB();
   const user = await User.findById(payload.userId)
     .select("email full_name role capabilities avatar_url created_at")
     .lean<{ _id: unknown; email: string; full_name: string | null; role: string; capabilities?: string[]; avatar_url?: string | null; created_at: Date }>();

@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import { createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { getTranslations } from "next-intl/server";
@@ -17,7 +18,7 @@ const digest = (token: string) => createHash("sha256").update(token).digest("hex
 /** Only the digest is stored, so a leaked database contains no usable link. */
 export async function sendAccountLink(kind: LinkKind, user: { id: string; email: string }, locale: string): Promise<void> {
   const { hours, page, hash, expires } = LINKS[kind];
-  const base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const base = appUrl();
   const token = randomBytes(32).toString("hex");
   await User.updateOne({ _id: user.id }, { $set: { [hash]: digest(token), [expires]: new Date(Date.now() + hours * HOUR_MS) } });
   const t = await getTranslations({ locale, namespace: "mail" });

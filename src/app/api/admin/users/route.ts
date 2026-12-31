@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson } from "@/lib/api-guard";
 import { requireAdmin } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile } from "@/lib/models";
 import { escapeRegex } from "@/lib/listing-rules";
 import { isValidCapabilities } from "@/lib/roles";
@@ -16,7 +15,6 @@ function authErr(e: unknown) {
 export async function GET(req: NextRequest) {
   try {
     await requireAdmin(req);
-    await connectDB();
     const q = req.nextUrl.searchParams.get("search")?.trim();
     const filter = q ? { email: new RegExp(escapeRegex(q), "i") } : {};
     const rows = await User.find(filter)
@@ -50,7 +48,6 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Admins cannot demote or ban themselves" }, { status: 400 });
     }
 
-    await connectDB();
     const set: Record<string, unknown> = {};
     if (role) set.role = role;
     if (capabilities) set.capabilities = capabilities;

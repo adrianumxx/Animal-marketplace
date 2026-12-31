@@ -1,4 +1,3 @@
-import { connectDB } from "@/lib/mongodb";
 import { Listing, Purchase, SellerProfile, VetProfile } from "@/lib/models";
 import { chargesMode } from "@/lib/payments";
 import { extendFrom, FEATURE_OFFERS, featureOffer, VET_SUBSCRIPTION } from "@/lib/promotion-rules";
@@ -28,8 +27,24 @@ export function listedVets(): Record<string, unknown> {
   return { ...approved, $or: [{ subscription_until: null }, { subscription_until: { $gt: new Date() } }] };
 }
 
+const REPEAT_MS = 5_000;
+const recent = new Map<string, number>();
+
+/** The same purchase again within a few seconds is a double click, not a second order. */
+async function once<T>(key: string, buy: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  for (const [old, at] of recent) if (now - at >= REPEAT_MS) recent.delete(old);
+  if (recent.has(key)) throw new PromotionError("Already updated. Reload the page.", 409);
+  recent.set(key, now);
+  try {
+    return await buy();
+  } catch (error) {
+    recent.delete(key);
+    throw error;
+  }
+}
+
 export async function getOffers(userId: string) {
-  await connectDB();
   const vet = await VetProfile.findOne({ user_id: userId }).select("subscription_until").lean<{ subscription_until?: Date | null }>();
   return { enabled: chargesMode() !== "off", features: FEATURE_OFFERS, vet: vet ? { ...VET_SUBSCRIPTION, until: vet.subscription_until ?? null } : null };
 }
@@ -37,8 +52,10 @@ export async function getOffers(userId: string) {
 const record = (user_id: string, kind: "feature" | "vet_subscription", amount: number, listing_id: string | null) =>
   Purchase.create({ user_id, kind, amount, listing_id, payment_mode: "test" });
 
-export async function featureListing(userId: string, listingId: string, days: number): Promise<Date> {
-  await connectDB();
+export const featureListing = (userId: string, listingId: string, days: number): Promise<Date> => once(`${userId}:${listingId}`, () => buyFeature(userId, listingId, days));
+export const renewVet = (userId: string): Promise<Date> => once(`${userId}:vet`, () => buyRenewal(userId));
+
+async function buyFeature(userId: string, listingId: string, days: number): Promise<Date> {
   const offer = featureOffer(days);
   if (!offer) throw new PromotionError("Choose one of the available periods", 400);
   const seller = await SellerProfile.findOne({ user_id: userId }).select("_id").lean<{ _id: unknown }>();
@@ -55,8 +72,7 @@ export async function featureListing(userId: string, listingId: string, days: nu
   return until;
 }
 
-export async function renewVet(userId: string): Promise<Date> {
-  await connectDB();
+async function buyRenewal(userId: string): Promise<Date> {
   const vet = await VetProfile.findOne({ user_id: userId, verification_status: "verified" }).select("subscription_until").lean<{ _id: unknown; subscription_until?: Date | null }>();
   if (!vet) throw new PromotionError("Your clinic must be approved first", 403);
   const before = vet.subscription_until ?? null;

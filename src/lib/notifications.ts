@@ -1,5 +1,4 @@
 import { matchesSavedSearch } from "@/lib/listing-rules";
-import { connectDB } from "@/lib/mongodb";
 import { toApiParams } from "@/lib/search-params";
 import { Notification, SavedSearch, Listing } from "@/lib/models";
 
@@ -14,7 +13,6 @@ interface NotifyInput {
 const hasResend = () => Boolean(process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.includes("placeholder"));
 
 export async function createNotification(input: NotifyInput) {
-  await connectDB();
   await Notification.create({
     user_id: input.userId,
     type: input.type,
@@ -33,7 +31,6 @@ export async function createNotification(input: NotifyInput) {
  * Uses the same filters as the search page.
  */
 export async function notifyMatchingSavedSearches(listingId: string) {
-  await connectDB();
   const listing = await Listing.findById(listingId).populate([
     { path: "species_id", select: "slug" },
     { path: "breed_id", select: "name" },

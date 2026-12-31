@@ -1,7 +1,8 @@
 // Pure rules for listings: no database or framework imports, so they can be unit tested.
 
-const IMAGE_HOSTS = ["res.cloudinary.com", "images.unsplash.com"];
-const SUPABASE_HOST_SUFFIX = ".supabase.co";
+import { isFileUrl } from "./file-rules.ts";
+
+const IMAGE_HOSTS = ["images.unsplash.com"];
 const MAX_PAGE_SIZE = 50;
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -27,11 +28,12 @@ export function parsePageSize(value: string | null): number {
   return Math.min(MAX_PAGE_SIZE, parsePositiveInt(value, DEFAULT_PAGE_SIZE));
 }
 
-/** Only hosts that next/image is configured to load; any other URL would crash the listing page. */
+/** Photos uploaded here, or hosts that next/image is configured to load; any other address would crash the listing page. */
 export function isAllowedImageUrl(value: string): boolean {
+  if (isFileUrl(value)) return true;
   try {
     const { protocol, hostname } = new URL(value);
-    return protocol === "https:" && (IMAGE_HOSTS.includes(hostname) || hostname.endsWith(SUPABASE_HOST_SUFFIX));
+    return protocol === "https:" && IMAGE_HOSTS.includes(hostname);
   } catch {
     return false;
   }

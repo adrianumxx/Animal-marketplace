@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { SellerProfile, Listing, Inquiry } from "@/lib/models";
 import { formatListing } from "@/lib/listing-format";
 
@@ -13,7 +12,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    await connectDB();
     const seller = await SellerProfile.findOne({ _id: id, user_id: user.userId }).select("_id").lean<{ _id: unknown }>();
     if (!seller) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

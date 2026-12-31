@@ -1,6 +1,7 @@
 import { DEAL_STATUSES, REMEDIES } from "@/lib/deal-rules";
 import { REVIEW_STATUSES, TARGET_KEYS } from "@/lib/review-rules";
-import mongoose, { Schema, model, models, Types } from "mongoose";
+import { Model } from "@/lib/db/model";
+import { Schema } from "@/lib/db/schema";
 
 /* ── Shared ────────────────────────────────────────────────── */
 const localized = { en: { type: String, default: "" }, fr: { type: String, default: "" }, nl: { type: String, default: "" } };
@@ -34,8 +35,7 @@ const userSchema = new Schema(
       budget_max: { type: Number, default: null },
       locations: { type: [String], default: [] },
     },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Species / Breed ───────────────────────────────────────── */
@@ -45,13 +45,12 @@ const speciesSchema = new Schema(
     slug: { type: String, required: true, unique: true },
     icon_url: { type: String, default: null },
     listing_count: { type: Number, default: 0 },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 const breedSchema = new Schema(
   {
-    species_id: { type: Types.ObjectId, ref: "Species", required: true },
+    species_id: { type: Schema.Types.ObjectId, ref: "Species", required: true },
     name: localized,
     slug: { type: String, required: true, unique: true },
     size: { type: String, enum: ["tiny", "small", "medium", "large", "giant", null], default: null },
@@ -61,14 +60,13 @@ const breedSchema = new Schema(
     hypoallergenic: { type: Boolean, default: false },
     avg_price_min: { type: Number, default: null },
     avg_price_max: { type: Number, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Seller profile ────────────────────────────────────────── */
 const sellerProfileSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true, unique: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
     business_name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
     bio: localized,
@@ -101,14 +99,13 @@ const sellerProfileSchema = new Schema(
     cover_url: { type: String, default: null },
     avatar_url: { type: String, default: null },
     social_links: { type: Schema.Types.Mixed, default: {} },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Vet profile ───────────────────────────────────────────── */
 const vetProfileSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true, unique: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
     business_name: { type: String, required: true },
     clinic_name: { type: String, default: null },
     slug: { type: String, required: true, unique: true },
@@ -119,7 +116,7 @@ const vetProfileSchema = new Schema(
     subscription_until: { type: Date, default: null },
     specializations: { type: [String], default: [] },
     services: { type: [String], default: [] },
-    opening_hours: { type: Schema.Types.Mixed, default: {} },
+    opening_hours: { type: [Schema.Types.Mixed], default: [] },
     verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "pending" },
     accepts_new_patients: { type: Boolean, default: true },
     telemedicine: { type: Boolean, default: false },
@@ -131,14 +128,13 @@ const vetProfileSchema = new Schema(
     review_count: { type: Number, default: 0 },
     // External booking: vet pastes the link of the platform they already use
     booking_url: { type: String, default: null }, // Calendly / Doctolib / Outlook Bookings / Google / Zoom / personal page
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Shelter profile ───────────────────────────────────────── */
 const shelterProfileSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true, unique: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
     organization_name: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
     bio: localized,
@@ -154,17 +150,16 @@ const shelterProfileSchema = new Schema(
     cover_url: { type: String, default: null },
     rating: { type: Number, default: 0 },
     review_count: { type: Number, default: 0 },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Listing ───────────────────────────────────────────────── */
 const listingSchema = new Schema(
   {
-    seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
-    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
-    species_id: { type: Types.ObjectId, ref: "Species", required: true },
-    breed_id: { type: Types.ObjectId, ref: "Breed", default: null },
+    seller_id: { type: Schema.Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Schema.Types.ObjectId, ref: "ShelterProfile", default: null },
+    species_id: { type: Schema.Types.ObjectId, ref: "Species", required: true },
+    breed_id: { type: Schema.Types.ObjectId, ref: "Breed", default: null },
     title: localized,
     description: localized,
     price: { type: Number, required: true },
@@ -195,24 +190,23 @@ const listingSchema = new Schema(
     documents: { type: [Schema.Types.Mixed], default: [] },
     published_at: { type: Date, default: null },
     expires_at: { type: Date, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
-listingSchema.index({ status: 1, listing_type: 1, created_at: -1 });
-listingSchema.index({ status: 1, species_id: 1, price: 1 });
-listingSchema.index({ seller_id: 1 });
-listingSchema.index({ shelter_id: 1 });
+listingSchema.index(["status", "listing_type", "created_at"]);
+listingSchema.index(["status", "species_id", "price"]);
+listingSchema.index(["seller_id"]);
+listingSchema.index(["shelter_id"]);
 
 /* ── Inquiry / Review / Favorite ───────────────────────────── */
 const inquirySchema = new Schema(
   {
-    listing_id: { type: Types.ObjectId, ref: "Listing", default: null },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", default: null },
     // Direct profile-level messages (when not tied to a specific listing)
-    seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
-    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
-    vet_id: { type: Types.ObjectId, ref: "VetProfile", default: null },
-    buyer_user_id: { type: Types.ObjectId, ref: "User", default: null },
+    seller_id: { type: Schema.Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Schema.Types.ObjectId, ref: "ShelterProfile", default: null },
+    vet_id: { type: Schema.Types.ObjectId, ref: "VetProfile", default: null },
+    buyer_user_id: { type: Schema.Types.ObjectId, ref: "User", default: null },
     buyer_name: { type: String, required: true },
     buyer_email: { type: String, required: true },
     buyer_phone: { type: String, default: null },
@@ -220,124 +214,114 @@ const inquirySchema = new Schema(
     status: { type: String, enum: ["new", "read", "replied", "closed"], default: "new" },
     // Set by a clinic when the client came to the visit.
     visit_at: { type: Date, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
-inquirySchema.index({ listing_id: 1, created_at: -1 });
-inquirySchema.index({ buyer_user_id: 1, created_at: -1 });
+inquirySchema.index(["listing_id", "created_at"]);
+inquirySchema.index(["buyer_user_id", "created_at"]);
 
 const reviewSchema = new Schema(
   {
-    reviewer_id: { type: Types.ObjectId, ref: "User", required: true },
-    seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
-    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
-    vet_id: { type: Types.ObjectId, ref: "VetProfile", default: null },
-    client_id: { type: Types.ObjectId, ref: "User", default: null },
+    reviewer_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    seller_id: { type: Schema.Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Schema.Types.ObjectId, ref: "ShelterProfile", default: null },
+    vet_id: { type: Schema.Types.ObjectId, ref: "VetProfile", default: null },
+    client_id: { type: Schema.Types.ObjectId, ref: "User", default: null },
     status: { type: String, enum: REVIEW_STATUSES, default: "published" },
     // True when a purchase, adoption or visit on PawTrust proves the contact.
     verified: { type: Boolean },
     rating: { type: Number, required: true, min: 1, max: 5 },
     title: { type: String, default: null },
     body: { type: String, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 const favoriteSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true },
-    listing_id: { type: Types.ObjectId, ref: "Listing", required: true },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", required: true },
+  }
 );
-favoriteSchema.index({ user_id: 1, listing_id: 1 }, { unique: true });
+favoriteSchema.index(["user_id", "listing_id"], { unique: true });
 
 /* ── Listing document (verification) ───────────────────────── */
 const listingDocumentSchema = new Schema(
   {
-    seller_id: { type: Types.ObjectId, ref: "SellerProfile", required: true },
-    listing_id: { type: Types.ObjectId, ref: "Listing", default: null },
+    seller_id: { type: Schema.Types.ObjectId, ref: "SellerProfile", required: true },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", default: null },
     name: { type: String, required: true },
     type: { type: String, default: "other" },
-    url: { type: String, default: null },
+    url: { type: String, default: null, index: true },
     mime_type: { type: String, default: null },
     verified: { type: Boolean, default: false },
     confidence: { type: Number, default: null },
     ai_notes: { type: String, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 /* ── Per-customer memory ───────────────────────────────────── */
 const recentlyViewedSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true },
-    listing_id: { type: Types.ObjectId, ref: "Listing", required: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", required: true },
     viewed_at: { type: Date, default: Date.now },
   },
-  { timestamps: false }
+  { created: false }
 );
-recentlyViewedSchema.index({ user_id: 1, listing_id: 1 }, { unique: true });
-recentlyViewedSchema.index({ user_id: 1, viewed_at: -1 });
+recentlyViewedSchema.index(["user_id", "listing_id"], { unique: true });
+recentlyViewedSchema.index(["user_id", "viewed_at"]);
 
 const savedSearchSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true },
     params: { type: Schema.Types.Mixed, default: {} },
     alert: { type: Boolean, default: false },
     last_alert_at: { type: Date, default: null },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
 const buyerNoteSchema = new Schema(
   {
-    author_id: { type: Types.ObjectId, ref: "User", required: true },
-    buyer_user_id: { type: Types.ObjectId, ref: "User", default: null },
+    author_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    buyer_user_id: { type: Schema.Types.ObjectId, ref: "User", default: null },
     buyer_email: { type: String, default: null },
     body: { type: String, required: true },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
-buyerNoteSchema.index({ author_id: 1, buyer_email: 1 });
+buyerNoteSchema.index(["author_id", "buyer_email"]);
 
 // One review per person and target, even with two simultaneous clicks.
-TARGET_KEYS.forEach((key) => reviewSchema.index(
-  { reviewer_id: 1, [key]: 1 }, { name: `one_review_${key}`, unique: true, partialFilterExpression: { [key]: { $type: "objectId" } } }
-));
+TARGET_KEYS.forEach((key) => reviewSchema.index(["reviewer_id", key], { name: `one_review_${key}`, unique: true, where: { [key]: { $ne: null } } }));
 
 /* ── Message (conversation thread on an inquiry) ───────────── */
 const messageSchema = new Schema(
   {
-    inquiry_id: { type: Types.ObjectId, ref: "Inquiry", required: true },
-    sender_id: { type: Types.ObjectId, ref: "User", required: true },
+    inquiry_id: { type: Schema.Types.ObjectId, ref: "Inquiry", required: true },
+    sender_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
     body: { type: String, required: true },
     read: { type: Boolean, default: false },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
-messageSchema.index({ inquiry_id: 1, created_at: 1 });
+messageSchema.index(["inquiry_id", "created_at"]);
 
 /* ── Notification ──────────────────────────────────────────── */
 const notificationSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
     type: { type: String, enum: ["inquiry", "saved_search", "verification", "system"], default: "system" },
     title: { type: String, required: true },
     body: { type: String, default: null },
     link: { type: String, default: null },
     read: { type: Boolean, default: false },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
-notificationSchema.index({ user_id: 1, created_at: -1 });
+notificationSchema.index(["user_id", "created_at"]);
 
 const donationSchema = new Schema(
   {
-    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", required: true, index: true },
-    donor_user_id: { type: Types.ObjectId, ref: "User", default: null },
+    shelter_id: { type: Schema.Types.ObjectId, ref: "ShelterProfile", required: true, index: true },
+    donor_user_id: { type: Schema.Types.ObjectId, ref: "User", default: null },
     donor_name: { type: String, default: "Anonymous" },
     donor_email: { type: String, default: null },
     amount: { type: Number, required: true },        // gross, in cents
@@ -345,18 +329,17 @@ const donationSchema = new Schema(
     net_amount: { type: Number, required: true },    // amount - platform_fee, in cents
     message: { type: String, default: null },
     status: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
-donationSchema.index({ shelter_id: 1, created_at: -1 });
+donationSchema.index(["shelter_id", "created_at"]);
 
 const dealSchema = new Schema(
   {
-    listing_id: { type: Types.ObjectId, ref: "Listing", required: true },
-    buyer_id: { type: Types.ObjectId, ref: "User", required: true },
-    owner_user_id: { type: Types.ObjectId, ref: "User", required: true },
-    seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
-    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", required: true },
+    buyer_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    owner_user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    seller_id: { type: Schema.Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Schema.Types.ObjectId, ref: "ShelterProfile", default: null },
     kind: { type: String, enum: ["sale", "adoption"], required: true },
     // Copied from the listing, so later edits never change what was agreed.
     title: localized,
@@ -380,52 +363,58 @@ const dealSchema = new Schema(
     owner_reply: { type: String, default: null },
     events: { type: [Schema.Types.Mixed], default: [] },
   },
-  { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
+  { updated: true }
 );
 // The database, not the code, guarantees one reservation per animal and one open request per buyer.
-dealSchema.index({ listing_id: 1 }, { name: "one_reservation", unique: true, partialFilterExpression: { reserving: true } });
-dealSchema.index({ listing_id: 1, buyer_id: 1 }, { name: "one_request", unique: true, partialFilterExpression: { open: true } });
-dealSchema.index({ buyer_id: 1, created_at: -1 });
-dealSchema.index({ owner_user_id: 1, created_at: -1 });
+dealSchema.index(["listing_id"], { name: "one_reservation", unique: true, where: { reserving: true } });
+dealSchema.index(["listing_id", "buyer_id"], { name: "one_request", unique: true, where: { open: true } });
+dealSchema.index(["buyer_id", "created_at"]);
+dealSchema.index(["owner_user_id", "created_at"]);
 
-/* ── Exports (guarded for Next.js hot reload) ──────────────── */
 const purchaseSchema = new Schema(
   {
-    user_id: { type: Types.ObjectId, ref: "User", required: true, index: true },
+    user_id: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     kind: { type: String, enum: ["feature", "vet_subscription"], required: true },
     amount: { type: Number, required: true }, // cents
-    listing_id: { type: Types.ObjectId, ref: "Listing", default: null },
+    listing_id: { type: Schema.Types.ObjectId, ref: "Listing", default: null },
     payment_mode: { type: String, enum: ["test"], required: true },
-  },
-  { timestamps: { createdAt: "created_at", updatedAt: false } }
+  }
 );
 
-export const User = models.User || model("User", userSchema);
-export const Species = models.Species || model("Species", speciesSchema);
-export const Breed = models.Breed || model("Breed", breedSchema);
-export const SellerProfile = models.SellerProfile || model("SellerProfile", sellerProfileSchema);
-export const VetProfile = models.VetProfile || model("VetProfile", vetProfileSchema);
-export const ShelterProfile = models.ShelterProfile || model("ShelterProfile", shelterProfileSchema);
-export const Listing = models.Listing || model("Listing", listingSchema);
-export const Inquiry = models.Inquiry || model("Inquiry", inquirySchema);
-export const Review = models.Review || model("Review", reviewSchema);
-export const Favorite = models.Favorite || model("Favorite", favoriteSchema);
-export const ListingDocument = models.ListingDocument || model("ListingDocument", listingDocumentSchema);
-export const RecentlyViewed = models.RecentlyViewed || model("RecentlyViewed", recentlyViewedSchema);
-export const SavedSearch = models.SavedSearch || model("SavedSearch", savedSearchSchema);
-export const BuyerNote = models.BuyerNote || model("BuyerNote", buyerNoteSchema);
-export const Notification = models.Notification || model("Notification", notificationSchema);
-export const Message = models.Message || model("Message", messageSchema);
-export const Donation = models.Donation || model("Donation", donationSchema);
-/** Request counters shared by all servers; MongoDB deletes each one when its window ends. */
+export const User = new Model("User", userSchema);
+export const Species = new Model("Species", speciesSchema);
+export const Breed = new Model("Breed", breedSchema);
+export const SellerProfile = new Model("SellerProfile", sellerProfileSchema);
+export const VetProfile = new Model("VetProfile", vetProfileSchema);
+export const ShelterProfile = new Model("ShelterProfile", shelterProfileSchema);
+export const Listing = new Model("Listing", listingSchema);
+export const Inquiry = new Model("Inquiry", inquirySchema);
+export const Review = new Model("Review", reviewSchema);
+export const Favorite = new Model("Favorite", favoriteSchema);
+export const ListingDocument = new Model("ListingDocument", listingDocumentSchema);
+export const RecentlyViewed = new Model("RecentlyViewed", recentlyViewedSchema);
+export const SavedSearch = new Model("SavedSearch", savedSearchSchema);
+export const BuyerNote = new Model("BuyerNote", buyerNoteSchema);
+export const Notification = new Model("Notification", notificationSchema);
+export const Message = new Model("Message", messageSchema);
+export const Donation = new Model("Donation", donationSchema);
+/** Request counters. Each one is deleted some time after its window ends. */
 const rateCounterSchema = new Schema({
   _id: { type: String, required: true },
   count: { type: Number, default: 0 },
-  expires_at: { type: Date, required: true, expires: 0 },
+  expires_at: { type: Date, required: true, index: true },
+}, { created: false });
+export const RateCounter = new Model("RateCounter", rateCounterSchema);
+
+const storedFileSchema = new Schema({
+  owner_id: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  purpose: { type: String, enum: ["photo", "document"], required: true },
+  mime_type: { type: String, required: true },
+  size: { type: Number, required: true }, // bytes
 });
-export const RateCounter = models.RateCounter || model("RateCounter", rateCounterSchema);
+/** What is known about an uploaded file. Its content is in the file_parts table. */
+export const StoredFile = new Model("StoredFile", storedFileSchema);
 
-export const Deal = models.Deal || model("Deal", dealSchema);
+export const Deal = new Model("Deal", dealSchema);
 
-export type { mongoose };
-export const Purchase = models.Purchase || model("Purchase", purchaseSchema);
+export const Purchase = new Model("Purchase", purchaseSchema);

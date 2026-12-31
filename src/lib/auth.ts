@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifyToken } from "@/lib/jwt";
-import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile, ShelterProfile, VetProfile } from "@/lib/models";
 import type { Capability } from "@/lib/plans";
 import { can, type Action, type PermissionContext } from "@/lib/permissions";
@@ -33,7 +32,6 @@ export async function getAuthUser(req?: NextRequest): Promise<AuthUser | null> {
   const payload = verifyToken(token);
   if (!payload) return null;
 
-  await connectDB();
   const u = await User.findById(payload.userId)
     .select("email role capabilities account_status session_version email_verified")
     .lean<{ _id: unknown; email: string; role: string; capabilities?: Capability[]; account_status?: string; session_version?: number; email_verified?: boolean }>();
@@ -81,7 +79,6 @@ export async function getPermissionContext(req?: NextRequest): Promise<Permissio
   if (user.role === "seller" && !caps.includes("seller")) caps.push("seller");
   if (user.role === "vet" && !caps.includes("vet")) caps.push("vet");
 
-  await connectDB();
   const [seller, shelter, vet] = await Promise.all([
     caps.includes("seller")
       ? SellerProfile.findOne({ user_id: user.userId }).select("tier has_breeder_profile verification_status").lean<{ tier?: number; has_breeder_profile?: boolean; verification_status?: string }>()

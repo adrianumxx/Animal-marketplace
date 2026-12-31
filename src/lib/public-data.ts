@@ -1,6 +1,6 @@
+import { hasStore } from "@/lib/db/store";
 import { offersGuarantee, verifiedDocuments } from "@/lib/listing-format";
 import { endOldPromotions, listedVets } from "@/lib/promotions";
-import { connectDB, hasMongoConfig } from "@/lib/mongodb";
 import { Listing, SellerProfile, ShelterProfile, VetProfile, Species, Breed } from "@/lib/models";
 import { reviewsFor } from "@/lib/reviews";
 
@@ -91,8 +91,7 @@ export type PublicListing = ReturnType<typeof formatListing>;
 
 /** The fallback covers a missing configuration (builds). A failing database must surface as an error, not as "no results". */
 async function safeQuery<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
-  if (!hasMongoConfig()) return fallback;
-  await connectDB();
+  if (!hasStore()) return fallback;
   await endOldPromotions();
   return fn();
 }

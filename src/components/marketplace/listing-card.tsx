@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import Link from "next/link";
 import { MapPin, PawPrint, Star } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -42,7 +42,7 @@ export function ListingCard({ listing, eager = false }: { listing: ListingCardDa
     <article className="listing-card group relative bg-[var(--t-surface)] border border-[var(--t-border)] rounded-2xl overflow-hidden focus-within:border-[var(--color-accent)]">
       <div className="relative aspect-[4/3] overflow-hidden bg-[var(--t-elevated)]">
         {image ? (
-          <Image
+          <Photo
             src={image} alt="" fill loading={eager ? "eager" : "lazy"}
             className="object-cover transition-transform duration-500 group-hover:scale-105"
             sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"

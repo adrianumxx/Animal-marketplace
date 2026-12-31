@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -46,7 +46,7 @@ function EntryCard({ entry }: { entry: DirectoryEntry }) {
   return (
     <Link href={entry.href} className="listing-card bg-[var(--t-surface)] rounded-2xl border border-[var(--t-border)] p-6">
       <div className="flex items-center gap-4">
-        {entry.photo ? <Image src={entry.photo} alt="" width={56} height={56} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+        {entry.photo ? <Photo src={entry.photo} alt="" width={56} height={56} className="w-14 h-14 rounded-xl object-cover shrink-0" />
           : <div aria-hidden className="w-14 h-14 rounded-xl shrink-0 bg-[var(--color-accent-strong)] text-white text-xl font-bold flex items-center justify-center">{entry.name.charAt(0)}</div>}
         <div className="min-w-0"><h2 className="font-bold text-[var(--t-text)] truncate">{entry.name}</h2><VerifiedBadge size="sm" label={tc("verified")} className="mt-1" /></div>
       </div>

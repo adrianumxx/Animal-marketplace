@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { CONVERSATION_POPULATE, providerName } from "@/lib/conversations";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
 
@@ -12,7 +11,6 @@ function err(e: unknown) {
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
 
     // Profiles owned by me (as seller, shelter or vet)
     const [sp, shp, vp] = await Promise.all([

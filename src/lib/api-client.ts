@@ -1,3 +1,4 @@
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import type { PublicReview } from "@/components/ui/review-list";
 import type { DealAction, DealKind, DealStatus, Remedy } from "@/lib/deal-rules";
 import type { ReviewStatus, ReviewTarget } from "@/lib/review-rules";
@@ -115,7 +116,7 @@ export const api = {
   upload: {
     image: async (file: File): Promise<{ url: string }> => {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", await shrinkPhoto(file));
       const res = await fetch(`${BASE}/upload`, { method: "POST", headers: authHeaders(), credentials: "same-origin", body: fd });
       return readBody<{ url: string }>(res);
     },

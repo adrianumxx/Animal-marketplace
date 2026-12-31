@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import Link from "next/link";
 import { PawPrint } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -33,7 +33,7 @@ export function MiniCard({ item, action }: { item: MiniListing; action?: React.R
     <div className="relative rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] overflow-hidden">
       <Link href={`/${locale}/listings/${item.id}`} className="block">
         <div className="relative aspect-[4/3] bg-[var(--t-elevated)] flex items-center justify-center text-[var(--t-text-muted)]">
-          {item.image ? <Image src={item.image} alt="" fill className="object-cover" sizes="(max-width: 640px) 50vw, 260px" /> : <PawPrint size={28} aria-hidden />}
+          {item.image ? <Photo src={item.image} alt="" fill className="object-cover" sizes="(max-width: 640px) 50vw, 260px" /> : <PawPrint size={28} aria-hidden />}
         </div>
         <div className="p-4">
           <p className="font-bold text-sm text-[var(--t-text)] line-clamp-2">{item.name}</p>

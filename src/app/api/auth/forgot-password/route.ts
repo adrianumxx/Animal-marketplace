@@ -3,14 +3,12 @@ import { z } from "zod";
 import { sendAccountLink } from "@/lib/account-links";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { mailReady } from "@/lib/mail";
-import { connectDB } from "@/lib/mongodb";
 import { User } from "@/lib/models";
 
 const schema = z.object({ email: z.string().trim().toLowerCase().email(), locale: z.enum(["en", "fr", "nl"]).default("en") });
 
 async function sendIfKnown(email: string, locale: string) {
   try {
-    await connectDB();
     const user = await User.findOne({ email }).select("_id account_status").lean<{ _id: unknown; account_status?: string }>();
     if (user && (user.account_status ?? "active") === "active") await sendAccountLink("reset", { id: String(user._id), email }, locale);
   } catch (err) {

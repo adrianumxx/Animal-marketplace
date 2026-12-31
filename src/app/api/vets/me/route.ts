@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
-import { connectDB } from "@/lib/mongodb";
 import { VetProfile } from "@/lib/models";
 
 function err(e: unknown) {
@@ -14,7 +13,6 @@ function err(e: unknown) {
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
     const profile = await VetProfile.findOne({ user_id: user.userId }).lean<Record<string, unknown>>();
     if (!profile) return NextResponse.json({ error: "No vet profile" }, { status: 404 });
     return NextResponse.json({ profile: { ...profile, id: String(profile._id) } });
@@ -46,7 +44,6 @@ export async function PUT(req: NextRequest) {
     const user = await requireAuth(req);
     const parsed = await parseJson(req, putSchema);
     if (parsed instanceof NextResponse) return parsed;
-    await connectDB();
     const profile = await VetProfile.findOne({ user_id: user.userId });
     if (!profile) return NextResponse.json({ error: "No vet profile" }, { status: 404 });
 

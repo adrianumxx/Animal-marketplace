@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { paymentsEnabled } from "@/lib/payments";
 import { Donation, ShelterProfile } from "@/lib/models";
 
@@ -29,7 +28,6 @@ export async function POST(req: NextRequest) {
     const parsed = await parseJson(req, schema);
     if (parsed instanceof NextResponse) return parsed;
 
-    await connectDB();
     const shelter = await ShelterProfile.findById(parsed.shelter_id).select("_id donation_enabled").lean<{ _id: unknown; donation_enabled?: boolean }>();
     if (!shelter) return NextResponse.json({ error: "Shelter not found" }, { status: 404 });
     if (shelter.donation_enabled === false) return NextResponse.json({ error: "This shelter is not accepting donations" }, { status: 400 });

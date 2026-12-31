@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser, requireAuth } from "@/lib/auth";
 import { PUBLIC_LISTING_SUMMARY } from "@/lib/listing-format";
-import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, User } from "@/lib/models";
 import { createNotification } from "@/lib/notifications";
 
@@ -12,7 +11,6 @@ const oid = /^[a-f0-9]{24}$/i;
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    await connectDB();
     const rows = await Inquiry.find({ buyer_user_id: user.userId })
       .sort({ created_at: -1 })
       .populate({ path: "listing_id", select: PUBLIC_LISTING_SUMMARY, populate: [{ path: "breed_id" }, { path: "seller_id", select: "business_name slug" }] })
@@ -70,7 +68,6 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await getAuthUser(request);
-    await connectDB();
 
     const target = await resolveRecipient(parsed);
     if (!target) return NextResponse.json({ error: "This listing or profile is no longer available" }, { status: 404 });

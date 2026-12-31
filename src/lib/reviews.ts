@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import { mailReady, sendMail } from "@/lib/mail";
 import { Deal, Inquiry, Review, SellerProfile, ShelterProfile, User, VetProfile } from "@/lib/models";
 import { createNotification } from "@/lib/notifications";
@@ -30,7 +31,7 @@ export class ReviewError extends Error {
 // These models share find/update/lean, but their union has no common call signature.
 const PROFILES = {
   seller_id: { Model: SellerProfile, owner: "user_id", names: ["business_name"], rating: "rating", count: "review_count" },
-  shelter_id: { Model: ShelterProfile as typeof SellerProfile, owner: "user_id", names: ["organization_name"], rating: "rating", count: "review_count" },
+  shelter_id: { Model: ShelterProfile as unknown as typeof SellerProfile, owner: "user_id", names: ["organization_name"], rating: "rating", count: "review_count" },
   vet_id: { Model: VetProfile as unknown as typeof SellerProfile, owner: "user_id", names: ["clinic_name", "business_name"], rating: "rating", count: "review_count" },
   client_id: { Model: User as unknown as typeof SellerProfile, owner: "_id", names: ["full_name"], rating: "client_rating", count: "client_review_count" },
 } as const;
@@ -103,10 +104,10 @@ async function reviewsToWrite(userId: string) {
   const vet = await VetProfile.findOne({ user_id: userId }).select("_id").lean<Row>();
   const recent = { sort: { created_at: -1 as const }, limit: MAX_ROWS };
   const [bought, sold, visits, patients, reviewed] = await Promise.all([
-    Deal.find({ buyer_id: userId, ...CLOSED_DEALS }, null, recent).lean<DealRow[]>(),
-    Deal.find({ owner_user_id: userId, ...CLOSED_DEALS }, null, recent).lean<DealRow[]>(),
-    Inquiry.find({ buyer_user_id: userId, vet_id: { $ne: null }, visit_at: { $ne: null } }, null, recent).lean<Row[]>(),
-    vet ? Inquiry.find({ vet_id: vet._id, buyer_user_id: { $ne: null }, visit_at: { $ne: null } }, null, recent).lean<Row[]>() : [],
+    Deal.find({ buyer_id: userId, ...CLOSED_DEALS }, recent).lean<DealRow[]>(),
+    Deal.find({ owner_user_id: userId, ...CLOSED_DEALS }, recent).lean<DealRow[]>(),
+    Inquiry.find({ buyer_user_id: userId, vet_id: { $ne: null }, visit_at: { $ne: null } }, recent).lean<Row[]>(),
+    vet ? Inquiry.find({ vet_id: vet._id, buyer_user_id: { $ne: null }, visit_at: { $ne: null } }, recent).lean<Row[]>() : [],
     reviewedBy(userId),
   ]);
   const fromDeals = (deals: DealRow[], viewer: "buyer" | "owner") => deals.filter(dealAllowsReview).map((deal) => ({ target: dealTarget(deal, viewer), title: deal.title.en ?? "" }));
@@ -152,7 +153,7 @@ async function invite(userId: string, name: string): Promise<void> {
   if (!user) return;
   const locale = user.locale ?? "en";
   const t = await getTranslations({ locale, namespace: "mail" });
-  const link = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/${locale}${REVIEWS_PATH}`;
+  const link = `${appUrl()}/${locale}${REVIEWS_PATH}`;
   await sendMail({ to: user.email, subject: t("reviewSubject", { name }), text: t("reviewText", { name, link }) });
 }
 

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { confirmVisit, ReviewError } from "@/lib/reviews";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +10,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const user = await requireAuth(req);
     const { id } = await params;
     if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
-    await connectDB();
     await confirmVisit(id, user.userId);
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Globe, MapPin, Phone, Star } from "lucide-react";
@@ -35,10 +35,10 @@ export default async function SellerProfilePage({ params }: Props) {
 
   return (
     <div className="min-h-screen bg-[var(--t-bg)]">
-      {seller.cover_url && <div className="relative h-48 sm:h-64"><Image src={seller.cover_url} alt="" fill priority className="object-cover" sizes="100vw" /></div>}
+      {seller.cover_url && <div className="relative h-48 sm:h-64"><Photo src={seller.cover_url} alt="" fill priority className="object-cover" sizes="100vw" /></div>}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <header className="bg-[var(--t-surface)] rounded-2xl border border-[var(--t-border)] p-6 flex flex-col sm:flex-row gap-5">
-          {photo ? <Image src={photo} alt="" width={80} height={80} className="w-20 h-20 rounded-2xl object-cover shrink-0" />
+          {photo ? <Photo src={photo} alt="" width={80} height={80} className="w-20 h-20 rounded-2xl object-cover shrink-0" />
             : <div aria-hidden className="w-20 h-20 rounded-2xl shrink-0 bg-[var(--color-accent-strong)] text-white text-3xl font-bold flex items-center justify-center">{seller.business_name.charAt(0)}</div>}
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-bold text-[var(--t-text)]">{seller.business_name}</h1>

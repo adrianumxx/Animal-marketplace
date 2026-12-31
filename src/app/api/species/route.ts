@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
 import { Species } from "@/lib/models";
 
 export async function GET() {
   try {
-    await connectDB();
     const rows = await Species.find().sort({ slug: 1 }).lean();
     const species = rows.map((row) => {
       const name = (row.name as Record<string, string>) ?? {};

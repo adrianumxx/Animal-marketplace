@@ -1,5 +1,4 @@
 import { randomInt } from "crypto";
-import { connectDB } from "@/lib/mongodb";
 import { Deal, Listing, SellerProfile, ShelterProfile, User } from "@/lib/models";
 import { createNotification } from "@/lib/notifications";
 import { dealAllowsReview, targetKey } from "@/lib/review-rules";
@@ -36,17 +35,6 @@ export class DealError extends Error {
 const isDuplicate = (error: unknown) => (error as { code?: number } | null)?.code === DUPLICATE_KEY;
 const stateOf = (deal: DealRow) => ({ status: deal.status, holdUntil: deal.hold_until, respondBy: deal.respond_by, guarantee: deal.guarantee, guaranteeUntil: deal.guarantee_until });
 
-let indexes: Promise<void> | null = null;
-/** The unique indexes prevent double reservations, so they must exist before the first deal. */
-async function ready(): Promise<void> {
-  await connectDB();
-  indexes ??= Deal.createIndexes().catch((error: unknown) => {
-    indexes = null;
-    throw error;
-  });
-  await indexes;
-}
-
 /** Closes what nobody answered or paid in time, which also frees the animal. */
 async function closeExpired(): Promise<void> {
   const now = new Date();
@@ -73,7 +61,6 @@ async function finishGuarantees(now: Date): Promise<void> {
 }
 
 export async function createDeal(listingId: string, buyerId: string): Promise<string> {
-  await ready();
   await closeExpired();
   const listing = await Listing.findById(listingId).populate([
     { path: "seller_id", select: "user_id tier verification_status" },
@@ -153,7 +140,6 @@ function changesFor({ action, note, remedy }: Act, deal: DealRow, status: DealSt
 
 export async function actOnDeal(id: string, act: Act, user: { userId: string; role: string }): Promise<DealStatus> {
   const { action, note, remedy } = act;
-  await ready();
   const deal = await Deal.findById(id).lean<DealRow>();
   const actor = deal && actorOf(deal, user, action);
   if (!deal || !actor) throw new DealError("Reservation not found", 404);
@@ -205,7 +191,7 @@ async function describe(deals: DealRow[], viewer: "buyer" | "owner", userId: str
   // These models share find/select/lean, but their union has no common call signature.
   const [sellers, shelters, buyers, reviewed, ratings] = await Promise.all([
     namesOf(SellerProfile, "business_name", deals.map((deal) => deal.seller_id)),
-    namesOf(ShelterProfile as typeof SellerProfile, "organization_name", deals.map((deal) => deal.shelter_id)),
+    namesOf(ShelterProfile as unknown as typeof SellerProfile, "organization_name", deals.map((deal) => deal.shelter_id)),
     viewer === "owner" ? namesOf(User as unknown as typeof SellerProfile, "full_name", deals.map((deal) => deal.buyer_id)) : new Map<string, string>(),
     reviewedBy(userId),
     viewer === "owner" ? clientRatings(deals.map((deal) => deal.buyer_id)) : null,
@@ -227,7 +213,6 @@ async function describe(deals: DealRow[], viewer: "buyer" | "owner", userId: str
 }
 
 export async function listDeals(userId: string) {
-  await connectDB();
   await closeExpired();
   const load = (field: string) => Deal.find({ [field]: userId }).sort({ created_at: -1 }).limit(MAX_DEALS).select("+handover_code").lean<DealRow[]>();
   const [buying, selling] = await Promise.all([load("buyer_id"), load("owner_user_id")]);
@@ -237,7 +222,6 @@ export async function listDeals(userId: string) {
 
 /** What the listing page needs to decide between the button, a link and "reserved". */
 export async function listingDealState(listingId: string, userId: string | null): Promise<{ reserved: boolean; mine: boolean; own: boolean }> {
-  await connectDB();
   await closeExpired();
   const [reserved, mine, listing] = await Promise.all([
     Deal.exists({ listing_id: listingId, reserving: true }),

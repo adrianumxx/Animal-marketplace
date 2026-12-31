@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Images, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -27,7 +27,7 @@ export function ListingGallery({ images, title }: { images: { url: string }[]; t
         <div className="flex md:grid md:grid-cols-4 md:grid-rows-2 gap-2 h-72 md:h-[480px] overflow-x-auto md:overflow-hidden snap-x snap-mandatory md:rounded-2xl">
           {visible.map((image, index) => (
             <div key={image.url} className={`relative shrink-0 w-full md:w-auto h-full snap-center bg-[var(--t-elevated)] ${tileClass(index, visible.length)}`}>
-              <Image src={image.url} alt={t("photo", { title, n: index + 1 })} fill priority={index === 0} className="object-cover"
+              <Photo src={image.url} alt={t("photo", { title, n: index + 1 })} fill priority={index === 0} className="object-cover"
                 sizes={index === 0 ? "(max-width: 768px) 100vw, 60vw" : "(max-width: 768px) 100vw, 25vw"} />
             </div>
           ))}
@@ -45,7 +45,7 @@ export function ListingGallery({ images, title }: { images: { url: string }[]; t
           <div className="max-w-4xl mx-auto space-y-4">
             {images.map((image, index) => (
               <div key={image.url} className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-[var(--t-elevated)]">
-                <Image src={image.url} alt={t("photo", { title, n: index + 1 })} fill className="object-contain" sizes="(max-width: 900px) 100vw, 900px" />
+                <Photo src={image.url} alt={t("photo", { title, n: index + 1 })} fill className="object-contain" sizes="(max-width: 900px) 100vw, 900px" />
               </div>
             ))}
           </div>

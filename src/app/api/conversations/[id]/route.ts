@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
 import { CONVERSATION_POPULATE, providerName } from "@/lib/conversations";
 import { createNotification } from "@/lib/notifications";
@@ -45,7 +44,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     const user = await requireAuth(req);
     const { id } = await params;
-    await connectDB();
     const ctx = await authorize(id, user.userId);
     if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -82,7 +80,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = await parseJson(req, postSchema);
     if (parsed instanceof NextResponse) return parsed;
-    await connectDB();
     const ctx = await authorize(id, user.userId);
     if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

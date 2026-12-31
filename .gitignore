@@ -37,8 +37,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
+# old Vercel link, delete with the project
 .vercel
+
+# cloudflare
+/dist/
+.vinext/
+.cloudflare/
 
 # typescript
 *.tsbuildinfo

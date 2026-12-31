@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "incremental": false, "lib": ["esnext"], "types": ["node"], "allowImportingTsExtensions": true, "plugins": [] },
+  "include": ["./**/*.ts", "../.cloudflare/types/**/*.ts"],
+  "exclude": []
+}

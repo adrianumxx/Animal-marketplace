@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { PawPrint } from "lucide-react";
@@ -48,7 +48,7 @@ export function DealItem({ deal, onAct, onReview }: Props) {
   return (
     <li className="py-6 space-y-4">
       <div className="flex gap-4">
-        {deal.image ? <Image src={deal.image} alt="" width={THUMB} height={THUMB} className="w-20 h-20 shrink-0 rounded-xl object-cover" />
+        {deal.image ? <Photo src={deal.image} alt="" width={THUMB} height={THUMB} className="w-20 h-20 shrink-0 rounded-xl object-cover" />
           : <span className="w-20 h-20 shrink-0 rounded-xl bg-[var(--t-elevated)] flex items-center justify-center text-[var(--t-text-muted)]"><PawPrint size={24} aria-hidden /></span>}
         <div className="min-w-0">
           <h3 className="font-bold text-[var(--t-text)]">{deal.title[locale] || deal.title.en}</h3>

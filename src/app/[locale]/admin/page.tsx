@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { DealCases } from "@/components/admin/deal-cases";
 import { AdminUserManager } from "@/components/admin/user-manager";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { getModerationQueue, moderate, MODERATION_TARGETS, type ModerationTarget } from "@/lib/moderation";
 
 interface AdminPageProps {
@@ -42,7 +41,6 @@ async function submitDecision(formData: FormData) {
   const id = text(formData.get("id"));
   if (!target || (action !== "approve" && action !== "reject") || !/^[a-f0-9]{24}$/i.test(id)) return;
 
-  await connectDB();
   await moderate(target, id, action, text(formData.get("notes")).trim());
 
   revalidatePath("/[locale]/admin", "page");
@@ -158,7 +156,6 @@ export default async function AdminPage({ params }: AdminPageProps) {
 
   let data: Awaited<ReturnType<typeof getModerationQueue>>;
   try {
-    await connectDB();
     data = await getModerationQueue();
   } catch (error) {
     console.error(error);

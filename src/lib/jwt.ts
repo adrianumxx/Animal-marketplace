@@ -25,6 +25,19 @@ export function signToken(payload: SessionPayload): string {
   return jwt.sign(payload, getSecret(), { expiresIn: EXPIRES_IN });
 }
 
+const ADMIN_CLAIM = "admin-claim";
+
+/** The email in a short-lived request signed by `npm run admin`, or null. A session token is not accepted. */
+export function readAdminClaim(token: string): string | null {
+  const secret = getSecret();
+  try {
+    const { email } = jwt.verify(token, secret, { audience: ADMIN_CLAIM, maxAge: "5m" }) as { email?: string };
+    return email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function verifyToken(token: string): SessionPayload | null {
   const secret = getSecret();
   try {

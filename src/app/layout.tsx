@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/app-url";
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 import { Fraunces, Plus_Jakarta_Sans, Fira_Code } from "next/font/google";
@@ -26,7 +27,7 @@ const firaCode = Fira_Code({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  metadataBase: new URL(appUrl()),
   title: {
     default: "PawTrust: pets from checked sellers in Benelux",
     template: "%s | PawTrust",

@@ -22,10 +22,12 @@ test("page size is never negative, zero or above the limit", () => {
 });
 
 test("only https images from configured hosts are accepted", () => {
-  assert.equal(isAllowedImageUrl("https://res.cloudinary.com/x/a.jpg"), true);
-  assert.equal(isAllowedImageUrl("http://res.cloudinary.com/x/a.jpg"), false);
-  assert.equal(isAllowedImageUrl("https://res.cloudinary.com.evil.test/a.jpg"), false);
+  assert.equal(isAllowedImageUrl("https://images.unsplash.com/a.jpg"), true);
+  assert.equal(isAllowedImageUrl("http://images.unsplash.com/a.jpg"), false);
+  assert.equal(isAllowedImageUrl("https://images.unsplash.com.evil.test/a.jpg"), false);
   assert.equal(isAllowedImageUrl("javascript:alert(1)"), false);
+  assert.equal(isAllowedImageUrl("/api/files/0123456789abcdef01234567"), true);
+  assert.equal(isAllowedImageUrl("/api/files/../auth/me"), false);
 });
 
 test("editing one language keeps the others", () => {

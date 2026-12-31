@@ -55,7 +55,9 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [x] V-07 Logo del footer e badge "Verified" bianchi su sfondo chiaro
 
 ## Servono decisioni o chiavi
-- [ ] Pagamenti (Stripe), email (Resend), foto (Cloudinary)
+- [ ] Pagamenti (Stripe), email (Resend)
+- [x] Foto e documenti: salvati nel database Cloudflare, senza Cloudinary; i documenti restano privati finche' l'admin non li approva
+- [ ] URGENTE: la chiave segreta di Cloudinary era in `scripts/cloudinary-test.mjs` ed e' nella cronologia pubblica di GitHub: rigenerarla dal pannello Cloudinary (il sito non la usa piu')
 - [x] Recupero password e verifica email: pronti; per inviare davvero servono `RESEND_API_KEY` e `MAIL_FROM`
 - [x] Limite di richieste condiviso tra server, nel database; aggiunto anche a messaggi, profili, preferiti e ricerche salvate
 - [x] Protezioni del browser: Content-Security-Policy e Strict-Transport-Security
@@ -64,15 +66,22 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [x] Recensioni dei veterinari: subito pubbliche se la clinica conferma la visita nella chat, altrimenti le approva l'admin e sono segnate "visita non confermata"
 - [x] Recensioni reciproche: venditori, rifugi e veterinari valutano il cliente (testo visibile solo a lui, voto visibile a chi riceve una sua richiesta)
 - [x] Invito automatico a entrambi, in app e via email, a fine Safe Deal, dopo un rimborso per un problema segnalato e dopo una visita confermata. Pagina `/reviews`
-- [ ] Prima del lancio: controllare che il database vero non abbia recensioni doppie, altrimenti l'indice che le blocca non si crea
 - [x] Eliminazione account ed esportazione dati (GDPR) dalla pagina account
 - [ ] Area admin solo in inglese
 - [ ] Controlli automatici su GitHub: file pronto, manca il permesso `workflow` per caricarlo
-- [ ] Su Vercel il database non risponde: impostare `MONGODB_URI` e `JWT_SECRET` (visto il 2026-12-31)
+- [x] MongoDB tolto: dati nel database SQLite di Cloudflare (`src/lib/db`), specie e razze caricate all'avvio (`src/lib/catalogue.ts`)
+- [ ] Admin: iscriversi sul sito online, poi `npm run admin -- email`
+
+## Hosting: da Vercel a Cloudflare (deciso il 2026-12-31)
+- [x] Codice adattato a Cloudflare Workers con vinext, sul ramo `feat/cloudflare`; provato nel motore Cloudflare in locale con tutti i percorsi
+- [x] Pubblicato su https://animal.colvmn.eu il 2026-12-31 e verificato: pagine, iscrizione, accesso, foto, eliminazione account
+- [ ] Solo dopo: unire a `main` ed eliminare il progetto Vercel e la cartella `.vercel`
+- [x] Indirizzo provvisorio deciso: `animal.colvmn.eu` (`HOSTNAME` in `cloudflare.config.ts`)
+- [ ] Dominio proprio: `pawtrust.eu` risultava libero il 2026-12-31. Finche' non e' nostro, le email privacy@ e dpo@pawtrust.eu nelle pagine legali non sono sotto il nostro controllo
 
 ## Modello di guadagno (deciso il 2026-12-31)
 - [x] Privati e allevatori: pubblicano gratis; messa in evidenza in prova (9 euro per 7 giorni, 29 euro per 30: prezzi proposti, da confermare) e commissione del 6%
-- [x] Safe Deal in prova (soldi finti): caparra 20%, visita, conferma o segnalazione, rimborso, decisione admin, recensioni solo dopo l'acquisto, 10 euro per adozione. Spento di default (`SAFE_DEAL_MODE=off`); la prova funziona solo con un database locale
+- [x] Safe Deal in prova (soldi finti): caparra 20%, visita, conferma o segnalazione, rimborso, decisione admin, recensioni solo dopo l'acquisto, 10 euro per adozione. Spento di default (`SAFE_DEAL_MODE=off`); la prova funziona solo sul PC (`APP_URL` locale)
 - [x] Garanzia salute 30 giorni, in prova: la sceglie il venditore annuncio per annuncio (spenta di default, solo vendite). Badge, filtro di ricerca, caparra bloccata 30 giorni dopo la consegna, segnalazione con cure, rimborso o cambio a scelta del cliente, decisione admin. Con la garanzia la visita va fatta entro 45 giorni invece di 60
 - [ ] Garanzia: far controllare il testo a un legale (si aggiunge ai diritti di legge) e chiarire il recesso di 14 giorni per gli acquisti online
 - [ ] Garanzia e scadenze Safe Deal: ora si chiudono quando qualcuno apre i Safe Deal; con i soldi veri serve un controllo automatico giornaliero
@@ -89,4 +98,4 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [x] Home a frase (direzione A), passaporto dell'animale negli annunci (direzione B), Safe Deal guidato con controlli e codice di consegna
 - [ ] Foto originali per la home: quella del cane mostra un marchio
 
-Tutto il lavoro va su `main` di GitHub. Prossimo: variabili su Vercel, poi chiavi Stripe, Resend e Cloudinary.
+Tutto il lavoro va su `main` di GitHub. Il sito e' online su Cloudflare. Prossimo: account admin, commit e `main`, spegnere Vercel, poi chiavi Resend e Stripe.

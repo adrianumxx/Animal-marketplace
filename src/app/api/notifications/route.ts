@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { Notification } from "@/lib/models";
 
 function err(e: unknown) {
@@ -11,7 +10,6 @@ function err(e: unknown) {
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
-    await connectDB();
     const [rows, unread] = await Promise.all([
       Notification.find({ user_id: user.userId }).sort({ created_at: -1 }).limit(30).lean(),
       Notification.countDocuments({ user_id: user.userId, read: false }),
@@ -27,7 +25,6 @@ export async function PATCH(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     const body = await req.json().catch(() => ({}));
-    await connectDB();
     if (body.id && /^[a-f0-9]{24}$/i.test(body.id)) {
       await Notification.updateOne({ _id: body.id, user_id: user.userId }, { $set: { read: true } });
     } else {

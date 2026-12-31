@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
@@ -40,7 +40,7 @@ export function Hero({ locale, cities }: { locale: string; cities: string[] }) {
     <section data-scene={species} className="hero-scene relative isolate flex overflow-hidden">
       <div className="hero-stage">
         {SCENES.filter(({ slug }) => seen.includes(slug)).map(({ slug, src, position }) => (
-          <Image key={slug} src={src} alt="" fill preload={slug === "dogs"} sizes="(min-width: 1024px) 58vw, 100vw" className={`hero-photo object-cover ${position}`} data-on={slug === species} />
+          <Photo key={slug} src={src} alt="" fill preload={slug === "dogs"} sizes="(min-width: 1024px) 58vw, 100vw" className={`hero-photo object-cover ${position}`} data-on={slug === species} />
         ))}
       </div>
       <form role="search" onSubmit={submit} className="relative z-10 mt-auto w-full max-w-[1760px] mx-auto px-4 sm:px-10 lg:px-20 pb-10 lg:pb-16 pt-40">

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { CONFIRM_EMAIL } from "@/lib/mail";
-import { connectDB } from "@/lib/mongodb";
 import { TARGET_KEYS, type ReviewTarget } from "@/lib/review-rules";
 import { createReview, ReviewError, reviewsFor } from "@/lib/reviews";
 
@@ -23,7 +22,6 @@ export async function POST(req: NextRequest) {
     const parsed = await parseJson(req, reviewSchema);
     if (parsed instanceof NextResponse) return parsed;
 
-    await connectDB();
     if (!user.email_verified) return NextResponse.json({ error: CONFIRM_EMAIL }, { status: 403 });
     const target = Object.fromEntries(TARGET_KEYS.filter((key) => parsed[key]).map((key) => [key, parsed[key]])) as ReviewTarget;
     const status = await createReview(user, target, parsed);
@@ -42,7 +40,6 @@ export async function GET(req: NextRequest) {
     const key = (["seller_id", "shelter_id", "vet_id"] as const).find((name) => req.nextUrl.searchParams.has(name));
     const id = key && req.nextUrl.searchParams.get(key);
     if (!key || !id || !profileId.safeParse(id).success) return NextResponse.json({ error: "seller_id, shelter_id or vet_id required" }, { status: 400 });
-    await connectDB();
     return NextResponse.json({ reviews: await reviewsFor({ [key]: id }) });
   } catch (error) {
     console.error(error);

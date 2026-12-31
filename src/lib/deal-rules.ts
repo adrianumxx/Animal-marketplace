@@ -107,8 +107,7 @@ export function dealAmounts(kind: DealKind, price: number): DealAmounts {
   return { deposit, commission, payout: deposit - commission };
 }
 
-/** Simulated payments must never touch real customers: only a database on this computer is accepted. */
-export function isLocalDatabase(uri: string | undefined): boolean {
-  const hosts = /^mongodb:\/\/(?:[^@/]*@)?([^/?]+)/.exec(uri ?? "")?.[1].split(",") ?? [];
-  return hosts.length > 0 && hosts.every((host) => LOCAL_HOSTS.includes(host.replace(/:\d+$/, "")));
+/** Simulated payments must never touch real customers: only a site that runs on this computer is accepted. */
+export function isLocalSite(url: string | undefined): boolean {
+  return URL.canParse(url ?? "") && LOCAL_HOSTS.includes(new URL(url ?? "").hostname);
 }

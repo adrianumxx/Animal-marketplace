@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
 import { getAuthUser } from "@/lib/auth";
-import { connectDB } from "@/lib/mongodb";
 import { SellerProfile } from "@/lib/models";
 
 const imageUrl = z.string().max(500).refine((v) => v === "" || isAllowedImageUrl(v), "Unsupported image address");
@@ -47,7 +46,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params;
     if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ error: "Seller not found" }, { status: 404 });
-    await connectDB();
     const seller = await SellerProfile.findById(id).lean();
     if (!seller) return NextResponse.json({ error: "Seller not found" }, { status: 404 });
     return NextResponse.json({ seller: formatSeller(seller as Record<string, unknown>) });
@@ -66,7 +64,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    await connectDB();
     const seller = await SellerProfile.findOne({ _id: id, user_id: user.userId });
     if (!seller) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

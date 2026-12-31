@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { getTranslations } from "next-intl/server";
 import { PawPrint } from "lucide-react";
 import type { PublicListing } from "@/lib/public-data";
@@ -20,7 +20,7 @@ export async function AnimalPassport({ listing, title, locale, facts }: Props) {
         <h2 id="passport-title" className="passport-title">{t("passportTitle")}</h2>
         <div className="mt-5 flex gap-5">
           <div className="relative w-28 sm:w-36 aspect-[4/5] shrink-0 overflow-hidden rounded bg-[var(--t-elevated)]">
-            {listing.images[0] ? <Image src={listing.images[0].url} alt="" fill sizes="144px" className="object-cover" /> : <PawPrint size={32} aria-hidden className="absolute inset-0 m-auto" />}
+            {listing.images[0] ? <Photo src={listing.images[0].url} alt="" fill sizes="144px" className="object-cover" /> : <PawPrint size={32} aria-hidden className="absolute inset-0 m-auto" />}
           </div>
           <dl className="min-w-0 space-y-2.5">
             <div><dt>{t("passportName")}</dt><dd>{title}</dd></div>

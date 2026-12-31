@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Photo } from "@/components/ui/photo";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Globe, MapPin, Phone, Star } from "lucide-react";
@@ -36,7 +36,7 @@ export default async function ShelterDetailPage({ params }: Props) {
 
   return (
     <div className="min-h-screen bg-[var(--t-bg)]">
-      {shelter.cover_url && <div className="relative h-48 sm:h-64"><Image src={shelter.cover_url} alt="" fill priority className="object-cover" sizes="100vw" /></div>}
+      {shelter.cover_url && <div className="relative h-48 sm:h-64"><Photo src={shelter.cover_url} alt="" fill priority className="object-cover" sizes="100vw" /></div>}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
         <header className="flex flex-col sm:flex-row justify-between gap-5">
           <div className="min-w-0">
