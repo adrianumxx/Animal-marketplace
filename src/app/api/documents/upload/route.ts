@@ -23,7 +23,7 @@ function decodeMime(input: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "documents:upload", { limit: 10, windowMs: 60_000 });
+    const limited = await rateLimit(req, "documents:upload", { limit: 10, windowMs: 60_000 });
     if (limited) return limited;
 
     const user = await getAuthUser(req);

@@ -73,7 +73,7 @@ export function AdminUserManager() {
                     onClick={() => toggleCap(u, c)}
                     className={`px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                       u.capabilities.includes(c)
-                        ? "bg-[rgba(255,56,92,0.10)] border-[rgba(255,56,92,0.30)] text-[var(--t-accent-text)]"
+                        ? "bg-[var(--t-accent-soft)] border-[var(--t-accent-line)] text-[var(--t-accent-text)]"
                         : "border-[var(--t-border)] text-[var(--t-text-muted)] hover:border-[var(--t-border-hover)]"
                     }`}
                   >

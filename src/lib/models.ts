@@ -417,6 +417,14 @@ export const BuyerNote = models.BuyerNote || model("BuyerNote", buyerNoteSchema)
 export const Notification = models.Notification || model("Notification", notificationSchema);
 export const Message = models.Message || model("Message", messageSchema);
 export const Donation = models.Donation || model("Donation", donationSchema);
+/** Request counters shared by all servers; MongoDB deletes each one when its window ends. */
+const rateCounterSchema = new Schema({
+  _id: { type: String, required: true },
+  count: { type: Number, default: 0 },
+  expires_at: { type: Date, required: true, expires: 0 },
+});
+export const RateCounter = models.RateCounter || model("RateCounter", rateCounterSchema);
+
 export const Deal = models.Deal || model("Deal", dealSchema);
 
 export type { mongoose };

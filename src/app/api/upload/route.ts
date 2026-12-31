@@ -8,7 +8,7 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "upload", { limit: 30, windowMs: 60_000 });
+    const limited = await rateLimit(req, "upload", { limit: 30, windowMs: 60_000 });
     if (limited) return limited;
 
     await requireAuth(req);

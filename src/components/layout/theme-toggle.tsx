@@ -33,8 +33,8 @@ export function ThemeToggle() {
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       className="relative w-9 h-9 flex items-center justify-center rounded-full border transition duration-200 group overflow-hidden"
       style={{
-        borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(26,22,20,0.12)",
-        color: isDark ? "var(--t-text)" : "var(--t-text)",
+        borderColor: "var(--t-border-hover)",
+        color: "var(--t-text)",
       }}
       title={isDark ? "Light mode" : "Dark mode"}
     >

@@ -24,7 +24,7 @@ const signupSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "auth:signup", { limit: 5, windowMs: 60_000 });
+    const limited = await rateLimit(req, "auth:signup", { limit: 5, windowMs: 60_000 });
     if (limited) return limited;
 
     const parsed = await parseJson(req, signupSchema);

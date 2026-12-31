@@ -18,7 +18,7 @@ function Column({ label, steps }: { label: string; steps: Step[] }) {
         {steps.map(({ icon: Icon, title, desc }, i) => (
           <div key={title} className="flex gap-4 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] p-5">
             <div className="relative shrink-0">
-              <div className="w-11 h-11 rounded-xl bg-[rgba(255,56,92,0.10)] border border-[rgba(255,56,92,0.15)] flex items-center justify-center text-[var(--t-accent-text)]">
+              <div className="w-11 h-11 rounded-xl bg-[var(--t-accent-soft)] border border-[var(--t-accent-line)] flex items-center justify-center text-[var(--t-accent-text)]">
                 <Icon size={18} />
               </div>
               <span className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-[var(--color-accent-strong)] text-white text-[11px] font-bold flex items-center justify-center font-[family-name:var(--font-mono)]">{i + 1}</span>

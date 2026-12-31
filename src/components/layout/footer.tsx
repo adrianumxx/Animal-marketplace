@@ -35,7 +35,7 @@ export function Footer({ locale, t }: FooterProps) {
         <div className="pt-16 pb-10 border-b border-[var(--t-border)] flex flex-col md:flex-row md:items-start md:justify-between gap-8">
           <div className="max-w-xs">
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-xl bg-[var(--color-accent)] flex items-center justify-center shadow-[0_0_12px_rgba(255,56,92,0.35)]">
+              <div className="w-8 h-8 rounded-xl bg-[var(--color-accent)] flex items-center justify-center shadow-[0_0_12px_var(--t-accent-line)]">
                 <svg width="18" height="18" viewBox="0 0 32 32" fill="none">
                   <path d="M10 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm12 0c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-6 2c-3.3 0-6 2.7-6 6 0 1.7 1.3 3 3 3h6c1.7 0 3-1.3 3-3 0-3.3-2.7-6-6-6z" fill="white"/>
                 </svg>

@@ -18,7 +18,7 @@ const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "account:become", { limit: 10, windowMs: 60_000 });
+    const limited = await rateLimit(req, "account:become", { limit: 10, windowMs: 60_000 });
     if (limited) return limited;
 
     const auth = await requireAuth(req);

@@ -81,6 +81,11 @@
   --t-teal-text:        #2CC4B7;
   --t-gold-text:        #D9B53A;
   --t-fill:             rgba(255,255,255,0.04);
+  --t-accent-soft:      rgba(255,56,92,0.10);
+  --t-accent-line:      rgba(255,56,92,0.30);
+  --t-accent-glow:      rgba(255,56,92,0.08);
+  --t-teal-soft:        rgba(0,166,153,0.10);
+  --t-teal-line:        rgba(0,166,153,0.25);
   --t-fill-strong:      rgba(255,255,255,0.08);
   --z-dropdown: 20; --z-sticky: 30; --z-header: 40; --z-modal: 50;
   --t-photo-badge:      rgba(10,10,15,0.78);

@@ -6,7 +6,7 @@ import { confirmVisit, ReviewError } from "@/lib/reviews";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const limited = rateLimit(req, "visits:confirm", { limit: 20, windowMs: 60_000 });
+    const limited = await rateLimit(req, "visits:confirm", { limit: 20, windowMs: 60_000 });
     if (limited) return limited;
     const user = await requireAuth(req);
     const { id } = await params;

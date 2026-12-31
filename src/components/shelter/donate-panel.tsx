@@ -35,8 +35,8 @@ export function DonatePanel({ shelterId, shelterName }: { shelterId: string; she
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-[rgba(0,166,153,0.25)] bg-[rgba(0,166,153,0.06)] p-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-[rgba(0,166,153,0.15)] flex items-center justify-center mx-auto mb-3 text-[var(--t-teal-text)]"><Check size={22} /></div>
+      <div className="rounded-2xl border border-[var(--t-teal-line)] bg-[var(--t-teal-soft)] p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-[var(--t-teal-soft)] flex items-center justify-center mx-auto mb-3 text-[var(--t-teal-text)]"><Check size={22} /></div>
         <p className="font-bold text-[var(--t-text)]">Thank you for supporting {shelterName}</p>
         <p className="text-sm text-[var(--t-text-secondary)] mt-1">Your donation is recorded, but no money has been taken yet.</p>
       </div>
@@ -54,7 +54,7 @@ export function DonatePanel({ shelterId, shelterName }: { shelterId: string; she
       <div className="grid grid-cols-4 gap-2 mb-3">
         {PRESETS.map((p) => (
           <button key={p} onClick={() => { setAmount(p); setCustom(""); }}
-            className={`py-2.5 rounded-xl text-sm font-bold border transition ${!custom && amount === p ? "border-[var(--color-accent)] bg-[rgba(255,56,92,0.10)] text-[var(--t-accent-text)]" : "border-[var(--t-border-hover)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-hover)]"}`}>
+            className={`py-2.5 rounded-xl text-sm font-bold border transition ${!custom && amount === p ? "border-[var(--color-accent)] bg-[var(--t-accent-soft)] text-[var(--t-accent-text)]" : "border-[var(--t-border-hover)] text-[var(--t-text-secondary)] hover:border-[var(--t-border-hover)]"}`}>
             €{p}
           </button>
         ))}

@@ -12,7 +12,7 @@ const sendSchema = z.object({ locale: z.enum(["en", "fr", "nl"]).default("en") }
 /** Sends a new link to the signed-in person. */
 export async function PUT(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "auth:verify-send", { limit: 3, windowMs: 15 * 60_000 });
+    const limited = await rateLimit(req, "auth:verify-send", { limit: 3, windowMs: 15 * 60_000 });
     if (limited) return limited;
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "auth:verify", { limit: 20, windowMs: 60_000 });
+    const limited = await rateLimit(req, "auth:verify", { limit: 20, windowMs: 60_000 });
     if (limited) return limited;
     const parsed = await parseJson(req, confirmSchema);
     if (parsed instanceof NextResponse) return parsed;

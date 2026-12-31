@@ -8,7 +8,7 @@ const schema = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/), password: z
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "auth:reset", { limit: 10, windowMs: 60_000 });
+    const limited = await rateLimit(req, "auth:reset", { limit: 10, windowMs: 60_000 });
     if (limited) return limited;
     const parsed = await parseJson(req, schema);
     if (parsed instanceof NextResponse) return parsed;

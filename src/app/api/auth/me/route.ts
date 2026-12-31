@@ -1,3 +1,4 @@
+import { rateLimit } from "@/lib/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
@@ -7,6 +8,8 @@ import { effectiveRole } from "@/lib/roles";
 import type { Capability } from "@/lib/plans";
 
 export async function PATCH(req: NextRequest) {
+  const limited = await rateLimit(req, "account:update", { limit: 20, windowMs: 60_000 });
+  if (limited) return limited;
   const payload = await getAuthUser(req);
   if (!payload) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));

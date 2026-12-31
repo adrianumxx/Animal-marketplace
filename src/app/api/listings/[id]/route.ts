@@ -94,7 +94,7 @@ async function assertOwner(id: string, userId: string) {
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const limited = rateLimit(req, "listings:update", { limit: 60, windowMs: 60_000 });
+    const limited = await rateLimit(req, "listings:update", { limit: 60, windowMs: 60_000 });
     if (limited) return limited;
 
     const { id } = await params;

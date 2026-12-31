@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
+import { countHit } from "@/lib/rate-counter";
+import { limitWindow } from "@/lib/rate-rules";
 
-const buckets = new Map<string, { count: number; resetAt: number }>();
+const MS_PER_SECOND = 1000;
 
 export function clientKey(req: NextRequest) {
   return (
@@ -11,31 +13,17 @@ export function clientKey(req: NextRequest) {
   );
 }
 
-export function rateLimit(
+export async function rateLimit(
   req: NextRequest,
   scope: string,
   { limit, windowMs }: { limit: number; windowMs: number }
-) {
+): Promise<NextResponse | null> {
   const now = Date.now();
-  const key = `${scope}:${clientKey(req)}`;
-  const bucket = buckets.get(key);
-
-  if (!bucket || bucket.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return null;
-  }
-
-  bucket.count += 1;
-  if (bucket.count <= limit) return null;
-
+  const { key, resetAt } = limitWindow(scope, clientKey(req), windowMs, now);
+  if (await countHit(key, resetAt) <= limit) return null;
   return NextResponse.json(
-    { error: "Too many requests" },
-    {
-      status: 429,
-      headers: {
-        "Retry-After": String(Math.ceil((bucket.resetAt - now) / 1000)),
-      },
-    }
+    { error: "Too many requests. Try again shortly." },
+    { status: 429, headers: { "Retry-After": String(Math.ceil((resetAt - now) / MS_PER_SECOND)) } }
   );
 }
 

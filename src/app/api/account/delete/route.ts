@@ -11,7 +11,7 @@ const schema = z.object({ password: z.string().min(1).max(256) });
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "account:delete", { limit: 5, windowMs: 60_000 });
+    const limited = await rateLimit(req, "account:delete", { limit: 5, windowMs: 60_000 });
     if (limited) return limited;
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJson } from "@/lib/api-guard";
+import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { SavedSearch } from "@/lib/models";
@@ -27,6 +27,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await rateLimit(req, "searches:save", { limit: 20, windowMs: 60_000 });
+    if (limited) return limited;
     const user = await requireAuth(req);
     const parsed = await parseJson(req, createSchema);
     if (parsed instanceof NextResponse) return parsed;

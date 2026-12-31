@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJson } from "@/lib/api-guard";
+import { parseJson, rateLimit } from "@/lib/api-guard";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
@@ -59,6 +59,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const limited = await rateLimit(req, "profile:update", { limit: 20, windowMs: 60_000 });
+    if (limited) return limited;
     const { id } = await params;
     if (!/^[a-f0-9]{24}$/i.test(id)) return NextResponse.json({ error: "Seller not found" }, { status: 404 });
     const user = await getAuthUser(req);

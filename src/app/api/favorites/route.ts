@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJson } from "@/lib/api-guard";
+import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { PUBLIC_LISTING_SUMMARY } from "@/lib/listing-format";
 import { connectDB } from "@/lib/mongodb";
@@ -25,6 +25,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await rateLimit(req, "favorites", { limit: 60, windowMs: 60_000 });
+    if (limited) return limited;
     const user = await requireAuth(req);
     const parsed = await parseJson(req, bodySchema);
     if (parsed instanceof NextResponse) return parsed;

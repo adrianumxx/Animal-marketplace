@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJson } from "@/lib/api-guard";
+import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
 import { connectDB } from "@/lib/mongodb";
@@ -60,6 +60,8 @@ const putSchema = z.object({
 
 export async function PUT(req: NextRequest) {
   try {
+    const limited = await rateLimit(req, "profile:update", { limit: 20, windowMs: 60_000 });
+    if (limited) return limited;
     const user = await requireAuth(req);
     const parsed = await parseJson(req, putSchema);
     if (parsed instanceof NextResponse) return parsed;

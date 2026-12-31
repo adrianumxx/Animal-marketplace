@@ -42,7 +42,7 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [x] P2-08 [C] 19 pagine senza traduzioni complete
 - [x] P2-09 [C] Menu mobile senza cambio tema e notifiche
 - [x] P2-10 [C] Testimonianze e profilo "Marc D." inventati in home
-- [ ] P2-11 [C] Colori scritti a mano: tolti dal CSS condiviso, restano alcuni `rgba()` in 6 file
+- [x] P2-11 [C] Colori scritti a mano: ora tutti nei token del CSS condiviso
 - [x] P2-12 [C] Voto 0 mostrato come valutazione
 
 ## Trovati durante la verifica dal vivo
@@ -57,7 +57,8 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 ## Servono decisioni o chiavi
 - [ ] Pagamenti (Stripe), email (Resend), foto (Cloudinary)
 - [x] Recupero password e verifica email: pronti; per inviare davvero servono `RESEND_API_KEY` e `MAIL_FROM`
-- [ ] Limite di richieste condiviso tra server: ora è in memoria
+- [x] Limite di richieste condiviso tra server, nel database; aggiunto anche a messaggi, profili, preferiti e ricerche salvate
+- [x] Protezioni del browser: Content-Security-Policy e Strict-Transport-Security
 - [ ] Pagine legali solo in inglese: da tradurre e far controllare a un legale ("PawTrust BV", email privacy@pawtrust.eu)
 - [x] Recensioni di privati, allevatori e rifugi: solo dopo un Safe Deal concluso con quel profilo
 - [x] Recensioni dei veterinari: subito pubbliche se la clinica conferma la visita nella chat, altrimenti le approva l'admin e sono segnate "visita non confermata"
@@ -66,7 +67,8 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [ ] Prima del lancio: controllare che il database vero non abbia recensioni doppie, altrimenti l'indice che le blocca non si crea
 - [x] Eliminazione account ed esportazione dati (GDPR) dalla pagina account
 - [ ] Area admin solo in inglese
-- [ ] Nessun controllo automatico su GitHub (CI)
+- [ ] Controlli automatici su GitHub: file pronto, manca il permesso `workflow` per caricarlo
+- [ ] Su Vercel il database non risponde: impostare `MONGODB_URI` e `JWT_SECRET` (visto il 2026-12-31)
 
 ## Modello di guadagno (deciso il 2026-12-31)
 - [x] Privati e allevatori: pubblicano gratis; messa in evidenza in prova (9 euro per 7 giorni, 29 euro per 30: prezzi proposti, da confermare) e commissione del 6%
@@ -87,4 +89,4 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 - [x] Home a frase (direzione A), passaporto dell'animale negli annunci (direzione B), Safe Deal guidato con controlli e codice di consegna
 - [ ] Foto originali per la home: quella del cane mostra un marchio
 
-Branch: `fix/full-audit`. Ultimo commit `60d42ff`; tutto il resto non ancora in un commit. Prossimo: chiavi Stripe, Resend e Cloudinary.
+Tutto il lavoro va su `main` di GitHub. Prossimo: variabili su Vercel, poi chiavi Stripe, Resend e Cloudinary.

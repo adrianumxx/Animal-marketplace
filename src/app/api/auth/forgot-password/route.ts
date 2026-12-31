@@ -19,7 +19,7 @@ async function sendIfKnown(email: string, locale: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const limited = rateLimit(req, "auth:forgot", { limit: 5, windowMs: 15 * 60_000 });
+  const limited = await rateLimit(req, "auth:forgot", { limit: 5, windowMs: 15 * 60_000 });
   if (limited) return limited;
   if (!mailReady()) return NextResponse.json({ error: "Password recovery by email is not available yet. Contact support." }, { status: 503 });
   const parsed = await parseJson(req, schema);

@@ -17,7 +17,7 @@ const reviewSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "reviews:create", { limit: 6, windowMs: 60_000 });
+    const limited = await rateLimit(req, "reviews:create", { limit: 6, windowMs: 60_000 });
     if (limited) return limited;
     const user = await requireAuth(req);
     const parsed = await parseJson(req, reviewSchema);

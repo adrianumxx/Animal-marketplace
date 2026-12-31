@@ -18,7 +18,7 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "donations", { limit: 20, windowMs: 60_000 });
+    const limited = await rateLimit(req, "donations", { limit: 20, windowMs: 60_000 });
     if (limited) return limited;
 
     // Without a payment step nothing is charged, so accepting a donation would mislead the donor.

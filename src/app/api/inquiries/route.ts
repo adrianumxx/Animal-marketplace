@@ -58,7 +58,7 @@ async function resolveRecipient(ids: RecipientIds): Promise<Recipient | null> {
 
 export async function POST(request: NextRequest) {
   try {
-    const limited = rateLimit(request, "inquiries:create", { limit: 8, windowMs: 60_000 });
+    const limited = await rateLimit(request, "inquiries:create", { limit: 8, windowMs: 60_000 });
     if (limited) return limited;
 
     const parsed = await parseJson(request, inquirySchema);

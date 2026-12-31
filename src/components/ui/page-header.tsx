@@ -15,7 +15,7 @@ export function PageHeader({ eyebrow, title, subtitle, crumbs, action, align = "
   return (
     <div className="relative border-b border-[var(--t-border)] py-8 lg:py-10 overflow-hidden">
       {/* subtle atmosphere */}
-      <div className="absolute top-[-40%] left-[15%] w-[520px] h-[300px] rounded-full bg-[radial-gradient(circle,rgba(255,56,92,0.08)_0%,transparent_70%)] pointer-events-none" />
+      <div className="absolute top-[-40%] left-[15%] w-[520px] h-[300px] rounded-full bg-[radial-gradient(circle,var(--t-accent-glow)_0%,transparent_70%)] pointer-events-none" />
       <div className={`relative max-w-[1760px] mx-auto px-6 sm:px-10 lg:px-20 ${centered ? "text-center flex flex-col items-center" : ""}`}>
         {crumbs && crumbs.length > 0 && <div className="mb-4"><Breadcrumb items={crumbs} /></div>}
         <div className={`flex ${centered ? "flex-col items-center gap-4" : "items-end justify-between gap-6"} w-full`}>

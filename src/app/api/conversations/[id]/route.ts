@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseJson } from "@/lib/api-guard";
+import { parseJson, rateLimit } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
@@ -76,6 +76,8 @@ const postSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const limited = await rateLimit(req, "messages:send", { limit: 30, windowMs: 60_000 });
+    if (limited) return limited;
     const user = await requireAuth(req);
     const { id } = await params;
     const parsed = await parseJson(req, postSchema);

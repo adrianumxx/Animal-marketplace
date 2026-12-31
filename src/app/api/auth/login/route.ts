@@ -13,7 +13,7 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "auth:login", { limit: 10, windowMs: 60_000 });
+    const limited = await rateLimit(req, "auth:login", { limit: 10, windowMs: 60_000 });
     if (limited) return limited;
 
     const parsed = await parseJson(req, loginSchema);

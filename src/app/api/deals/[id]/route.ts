@@ -11,7 +11,7 @@ const actionSchema = z.object({ action: z.enum(DEAL_ACTIONS), note: z.string().t
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const limited = rateLimit(req, "deals:act", { limit: 60, windowMs: 60_000 });
+    const limited = await rateLimit(req, "deals:act", { limit: 60, windowMs: 60_000 });
     if (limited) return limited;
     const user = await getAuthUser(req);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

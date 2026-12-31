@@ -143,7 +143,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const limited = rateLimit(req, "listings:create", { limit: 30, windowMs: 60_000 });
+    const limited = await rateLimit(req, "listings:create", { limit: 30, windowMs: 60_000 });
     if (limited) return limited;
 
     const parsed = await parseJson(req, listingCreateSchema);
