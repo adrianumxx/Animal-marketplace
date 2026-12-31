@@ -12,7 +12,6 @@ export type Action =
   | "start_safe_deal"
   | "apply_to_adopt"
   | "donate"
-  | "leave_review"
   | "create_sale_listing"
   | "create_adoption_listing"
   | "upload_documents"
@@ -39,15 +38,12 @@ export interface PermissionContext {
   sellerVerified?: boolean;     // default true (V1 auto-verify)
   shelterVerified?: boolean;
   vetVerified?: boolean;
-  // Reviews are only allowed after a real completed transaction (Safe Deal sprint).
-  hasCompletedTransaction?: boolean;
 }
 
 const has = (ctx: PermissionContext, cap: Capability) => ctx.capabilities.includes(cap);
 
 export function can(ctx: PermissionContext, action: Action): boolean {
-  // Admins can do everything except vouch for a sale that never happened.
-  if (ctx.role === "admin" && action !== "leave_review") return true;
+  if (ctx.role === "admin") return true;
 
   // Public floor — available to everyone, even unauthenticated.
   if (action === "view_public_listings" || action === "search") return true;
@@ -69,8 +65,6 @@ export function can(ctx: PermissionContext, action: Action): boolean {
     case "apply_to_adopt":
     case "donate":
       return true;
-    case "leave_review":
-      return Boolean(ctx.hasCompletedTransaction);
 
     // Seller capability
     case "create_sale_listing":

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CalendarCheck, Globe, MapPin, Phone, Star, UserCheck, Video } from "lucide-react";
 import { MessageButton } from "@/components/ui/message-button";
+import { VetReview } from "@/components/reviews/vet-review";
 import { ReviewList, type PublicReview } from "@/components/ui/review-list";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { getVetBySlug } from "@/lib/public-data";
@@ -69,7 +70,7 @@ export default async function VetProfilePage({ params }: Props) {
         </section>
       )}
       {tagGroups.map(([key, values]) => values && values.length > 0 && <section key={key} className={CARD}><h2 className="text-lg font-bold text-[var(--t-text)] mb-3">{t(key)}</h2><ul className="flex flex-wrap gap-2">{values.map((value) => <li key={value} className="badge badge-neutral capitalize">{value}</li>)}</ul></section>)}
-      <ReviewList reviews={data.reviews as PublicReview[]} title={t("reviews")} />
+      <ReviewList reviews={data.reviews as PublicReview[]} title={t("reviews")}><VetReview vetId={vet.id} /></ReviewList>
     </div>
   );
 }

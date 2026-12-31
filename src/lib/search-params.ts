@@ -1,7 +1,7 @@
 /** Filters live in the page address, with prices in euros. The API and saved-search matching use cents. */
 export type SearchFilters = Record<string, string>;
 
-const FILTER_KEYS = ["q", "species", "location", "min_price", "max_price", "min_age", "max_age", "verified", "pedigree", "type", "sort", "page"];
+const FILTER_KEYS = ["q", "species", "location", "min_price", "max_price", "min_age", "max_age", "verified", "pedigree", "guarantee", "type", "sort", "page"];
 const VIEW_ONLY_KEYS = ["sort", "page"];
 const PRICE_KEYS = ["min_price", "max_price"];
 const CENTS = 100;

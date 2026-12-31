@@ -71,6 +71,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const parsed = await parseJson(req, sellerUpdateSchema);
     if (parsed instanceof NextResponse) return parsed;
     const body = parsed;
+    // An approval number allows dog and cat ads, so a new one has to be checked by a person.
+    const newNumber = body.approval_number?.trim();
+    if (newNumber && newNumber !== seller.approval_number) seller.verification_status = "pending";
     for (const key of PROFILE_FIELDS) {
       if (body[key] !== undefined) (seller as Record<string, unknown>)[key] = body[key];
     }

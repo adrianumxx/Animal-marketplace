@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
     full_name: user.full_name,
     role: user.role,
     capabilities,
+    email_verified: payload.email_verified,
     effective_role,
     seller_tier: sellerTier,
     avatar_url: user.avatar_url ?? null,

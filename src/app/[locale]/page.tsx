@@ -1,41 +1,25 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ArrowRight, Bird, Cat, CheckCircle, Dog, FileCheck, Fish, MessageCircle, PawPrint, Rabbit, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bird, Cat, Dog, FileCheck, Fish, MessageCircle, PawPrint, Rabbit, ShieldCheck } from "lucide-react";
+import { Hero } from "@/components/home/hero";
 import { PersonalizedSections } from "@/components/home/personalized-sections";
 import { ListingCard } from "@/components/marketplace/listing-card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchBar } from "@/components/ui/search-bar";
-import { getFeaturedListings } from "@/lib/public-data";
+import { getCities, getFeaturedListings } from "@/lib/public-data";
 
 const LATEST_COUNT = 8;
-const HERO_PHOTO = "https://images.unsplash.com/photo-1601979031925-424e53b6caaa?w=1200&h=1400&fit=crop";
 const SPECIES = [["dogs", Dog], ["cats", Cat], ["rabbits", Rabbit], ["birds", Bird], ["horses", PawPrint], ["exotic", Fish]] as const;
 const WHY = [["verified", ShieldCheck], ["documented", FileCheck], ["safe", MessageCircle]] as const;
+const JOIN = [["shelter", "register?role=shelter"], ["vet", "register?role=vet"], ["breeder", "become-a-seller"]] as const;
 const SECTION = "max-w-[1760px] mx-auto px-4 sm:px-10 lg:px-20";
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  const [t, listings] = await Promise.all([getTranslations({ locale, namespace: "home" }), getFeaturedListings(LATEST_COUNT)]);
+  const [t, listings, cities] = await Promise.all([getTranslations({ locale, namespace: "home" }), getFeaturedListings(LATEST_COUNT), getCities()]);
 
   return (
     <div className="bg-[var(--t-bg)]">
-      <section className={`${SECTION} grid lg:grid-cols-[1.1fr_0.9fr] gap-10 xl:gap-20 items-center py-10 lg:py-16`}>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--t-accent-text)] mb-4">{t("hero.badge")}</p>
-          <h1 className="font-[family-name:var(--font-display)] font-black text-[var(--t-text)] tracking-[-0.03em] leading-[1.02] text-balance text-[clamp(2.5rem,6vw,5.5rem)]">{t("heroLine")}</h1>
-          <p className="text-lg text-[var(--t-text-secondary)] leading-relaxed max-w-xl mt-6 mb-8 text-pretty">{t("heroText")}</p>
-          <SearchBar locale={locale} />
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 mt-6">
-            {(["listings", "breeders", "gdpr"] as const).map((key) => (
-              <li key={key} className="flex items-center gap-2 text-sm text-[var(--t-text-secondary)]"><CheckCircle size={14} aria-hidden className="text-[var(--t-teal-text)]" /> {t(`trust.${key}`)}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="relative aspect-[4/3] lg:aspect-[4/5] lg:max-h-[640px] rounded-3xl overflow-hidden bg-[var(--t-elevated)]">
-          <Image src={HERO_PHOTO} alt="" fill priority className="object-cover" sizes="(max-width: 1024px) 100vw, 45vw" />
-        </div>
-      </section>
+      <Hero locale={locale} cities={cities} />
 
       <nav aria-label={t("categories.title")} className="border-y border-[var(--t-border)]">
         <ul className={`${SECTION} grid grid-cols-3 sm:grid-cols-6 gap-2 py-4`}>
@@ -77,17 +61,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </div>
       </section>
 
-      <section className={`${SECTION} py-14 grid md:grid-cols-2 gap-10 md:divide-x divide-[var(--t-border)]`}>
-        <div>
-          <h2 className="text-xl font-bold text-[var(--t-text)]">{t("adoptTitle")}</h2>
-          <p className="text-[var(--t-text-secondary)] mt-2 mb-5 max-w-md">{t("adoptText")}</p>
-          <Link href={`/${locale}/search?type=adoption`} className="btn-primary inline-flex">{t("adoptCta")}</Link>
-        </div>
-        <div className="md:pl-10">
-          <h2 className="text-xl font-bold text-[var(--t-text)]">{t("sellTitle")}</h2>
-          <p className="text-[var(--t-text-secondary)] mt-2 mb-5 max-w-md">{t("sellText")}</p>
-          <Link href={`/${locale}/become-a-seller`} className="btn-secondary inline-flex">{t("sellCta")}</Link>
-        </div>
+      <section className={`${SECTION} py-14 grid md:grid-cols-3 gap-10`}>
+        {JOIN.map(([key, href]) => (
+          <div key={key}>
+            <h2 className="text-xl font-bold text-[var(--t-text)]">{t(`join.${key}.title`)}</h2>
+            <p className="text-[var(--t-text-secondary)] mt-2 mb-5 max-w-md text-pretty">{t(`join.${key}.text`)}</p>
+            <Link href={`/${locale}/${href}`} className="btn-secondary inline-flex">{t(`join.${key}.cta`)}</Link>
+          </div>
+        ))}
       </section>
     </div>
   );

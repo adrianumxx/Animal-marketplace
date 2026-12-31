@@ -52,6 +52,7 @@ export async function notifyMatchingSavedSearches(listingId: string) {
     country: String(listing.location_country ?? ""),
     ageWeeks: typeof listing.age_weeks === "number" ? listing.age_weeks : null,
     pedigree: Boolean(listing.pedigree),
+    guarantee: Boolean(listing.health_guarantee),
     verified: owner?.verification_status === "verified",
     text: [text(listing.title), text(listing.description), text((listing.breed_id as { name?: unknown } | null)?.name)].join(" "),
   };

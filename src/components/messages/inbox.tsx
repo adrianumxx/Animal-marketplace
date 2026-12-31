@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { VisitStatus } from "@/components/messages/visit-status";
+import { ClientRating } from "@/components/reviews/client-rating";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useInbox } from "@/hooks/use-inbox";
 import type { ConversationHead, ConversationSummary, ThreadMessage } from "@/lib/api-client";
@@ -15,7 +17,7 @@ export function Inbox() {
   const locale = useLocale();
   const router = useRouter();
   const activeId = useSearchParams().get("c");
-  const { conversations, thread, error, reload, send } = useInbox(locale, activeId);
+  const { conversations, thread, error, reload, send, confirmVisit } = useInbox(locale, activeId);
   const select = (id: string | null) => router.push(`/${locale}/messages${id ? `?c=${id}` : ""}`);
 
   return (
@@ -32,7 +34,7 @@ export function Inbox() {
           <div className="grid md:grid-cols-[320px_1fr] h-[calc(100dvh-10rem)] min-h-96 border-y sm:border border-[var(--t-border)] sm:rounded-2xl overflow-hidden">
             <ConversationList items={conversations} activeId={activeId} onSelect={select} />
             <div className={`${activeId ? "flex" : "hidden md:flex"} flex-col min-h-0 min-w-0`}>
-              {thread ? <Thread key={thread.conversation.id} head={thread.conversation} messages={thread.messages} onBack={() => select(null)} onSend={send} />
+              {thread ? <Thread key={thread.conversation.id} head={thread.conversation} messages={thread.messages} onBack={() => select(null)} onSend={send} onConfirmVisit={confirmVisit} />
                 : <p className="m-auto text-sm text-[var(--t-text-secondary)]">{t("select")}</p>}
             </div>
           </div>
@@ -61,7 +63,7 @@ function ConversationList({ items, activeId, onSelect }: { items: ConversationSu
   );
 }
 
-function Thread({ head, messages, onBack, onSend }: { head: ConversationHead; messages: ThreadMessage[]; onBack: () => void; onSend: (body: string) => Promise<void> }) {
+function Thread({ head, messages, onBack, onSend, onConfirmVisit }: { head: ConversationHead; messages: ThreadMessage[]; onBack: () => void; onSend: (body: string) => Promise<void>; onConfirmVisit: () => Promise<void> }) {
   const t = useTranslations("inbox");
   const locale = useLocale();
   const [draft, setDraft] = useState("");
@@ -93,7 +95,9 @@ function Thread({ head, messages, onBack, onSend }: { head: ConversationHead; me
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-[var(--t-text)] truncate">{head.counterpart}</h2>
           {head.listing_id && <Link href={`/${locale}/listings/${head.listing_id}`} className="text-sm text-[var(--t-accent-text)] hover:underline">{head.listing_title}</Link>}
+          {head.client_rating && <ClientRating {...head.client_rating} />}
         </div>
+        <VisitStatus head={head} onConfirm={onConfirmVisit} />
       </div>
       <div ref={listRef} role="log" className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.map((message) => (

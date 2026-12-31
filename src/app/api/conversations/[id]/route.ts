@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
 import { CONVERSATION_POPULATE, providerName } from "@/lib/conversations";
 import { createNotification } from "@/lib/notifications";
+import { clientRatings } from "@/lib/reviews";
 
 async function profileOwner(Model: typeof SellerProfile | typeof ShelterProfile | typeof VetProfile, id: unknown): Promise<string | null> {
   if (!id) return null;
@@ -60,6 +61,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         listing_id: listing._id ? String(listing._id) : null,
         listing_title: listing._id ? (listing.title?.en ?? "Listing") : "Direct message",
         counterpart: ctx.isBuyer ? providerName(ctx.inquiry) : (inq.buyer_name as string),
+        visit: inq.visit_at ? "confirmed" : inq.vet_id && !ctx.isBuyer && ctx.buyerUserId ? "confirmable" : null,
+        ...(!ctx.isBuyer && ctx.buyerUserId ? { client_rating: (await clientRatings([ctx.buyerUserId])).get(ctx.buyerUserId) } : {}),
       },
       messages: [
         { id: "root", body: inq.message as string, mine: ctx.isBuyer, created_at: inq.created_at },

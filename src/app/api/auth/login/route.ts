@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       sellerId = seller ? String(seller._id) : null;
     }
 
-    const token = signToken({ userId, email: user.email, role: user.role });
+    const token = signToken({ userId, email: user.email, role: user.role, sv: user.session_version ?? 0 });
     const res = NextResponse.json({
       token,
       user: { id: userId, email: user.email, full_name: user.full_name, role: user.role, capabilities },

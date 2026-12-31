@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { formatPrice } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
+import { DealCases } from "@/components/admin/deal-cases";
 import { AdminUserManager } from "@/components/admin/user-manager";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
@@ -58,6 +59,7 @@ function EmptyState({ label }: { label: string }) {
 /** What the moderator has to see before deciding. */
 function reviewDetails(kind: string, row: Record<string, unknown>) {
   if (kind === "documents") return { link: text(row.url) || undefined, linkLabel: "Open the document" };
+  if (kind === "reviews") return { body: [`Rating: ${row.rating} of 5`, row.body, "The clinic has not confirmed a visit."].filter(Boolean).join("\n") };
   if (kind === "listings") {
     const images = (row.images as { url?: string }[] | undefined) ?? [];
     const price = Number(row.price ?? 0);
@@ -179,6 +181,7 @@ export default async function AdminPage({ params }: AdminPageProps) {
     { key: "vets", target: "vet" as const, title: "Vet verification", rows: data.vets, empty: "No vets waiting for review." },
     { key: "listings", target: "listing" as const, title: "Listing review", rows: data.listings, empty: "No listings waiting for review." },
     { key: "documents", target: "document" as const, title: "Document review", rows: data.documents, empty: "No documents waiting for review." },
+    { key: "reviews", target: "review" as const, title: "Vet reviews without a confirmed visit", rows: data.reviews, empty: "No reviews waiting for a decision." },
   ];
 
   return (
@@ -191,6 +194,8 @@ export default async function AdminPage({ params }: AdminPageProps) {
             Review pending profiles, submitted listings and private listing documents.
           </p>
         </div>
+
+        <DealCases />
 
         <div className="grid gap-6 xl:grid-cols-2">
           {sections.map((section) => (
@@ -206,12 +211,16 @@ export default async function AdminPage({ params }: AdminPageProps) {
                   const seller = (row.seller_id && typeof row.seller_id === "object"
                     ? row.seller_id
                     : undefined) as Record<string, unknown> | undefined;
+                  const clinic = (row.vet_id ?? {}) as Record<string, unknown>;
+                  const author = (row.reviewer_id ?? {}) as Record<string, unknown>;
                   const title =
-                    section.key === "listings"
+                    section.key === "reviews" ? `Review of ${text(clinic.clinic_name, text(clinic.business_name, "a clinic"))}`
+                    : section.key === "listings"
                       ? localizedEn(row.title)
                       : text(row.business_name, text(row.organization_name, text(row.clinic_name, text(row.name, "Untitled"))));
                   const subtitle =
-                    section.key === "documents"
+                    section.key === "reviews" ? `By ${text(author.full_name, "PawTrust member")}, ${text(author.email, "no email")}`
+                    : section.key === "documents"
                       ? `${text(row.name, "Document")} for ${text(seller?.business_name, "seller")}`
                       : section.key === "listings"
                         ? `${text(seller?.business_name, "Seller")} · ${text(row.location_city, "No city")}`

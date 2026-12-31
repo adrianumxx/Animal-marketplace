@@ -16,7 +16,7 @@ const SORTS = [["newest", "newest"], ["price_asc", "priceAsc"], ["price_desc", "
 const SKELETON_CARDS = 6;
 const GRID = "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5";
 
-export function SearchResults({ cities }: { cities: string[] }) {
+export function SearchResults({ cities, guarantee }: { cities: string[]; guarantee: boolean }) {
   const t = useTranslations("browse");
   const tc = useTranslations("home.categories");
   const locale = useLocale();
@@ -62,7 +62,7 @@ export function SearchResults({ cities }: { cities: string[] }) {
 
       <div className="lg:grid lg:grid-cols-[18rem_1fr] gap-8 items-start">
         <aside id="search-filters" aria-label={t("filters")} className={`${showFilters ? "block" : "hidden"} lg:block lg:sticky lg:top-24 mb-6 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] p-5`}>
-          <SearchFilterPanel filters={filters} cities={cities} onChange={change} />
+          <SearchFilterPanel filters={filters} cities={cities} guarantee={guarantee && type === "sale"} onChange={change} />
           <button type="button" onClick={clear} className="btn-secondary w-full mt-4 text-sm">{t("clear")}</button>
         </aside>
 
@@ -71,7 +71,7 @@ export function SearchResults({ cities }: { cities: string[] }) {
             <div className="inline-flex rounded-full border border-[var(--t-border)] p-1 bg-[var(--t-surface)]">
               {(["sale", "adoption"] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={type === value}
-                  onClick={() => change({ type: value === "adoption" ? value : "", min_price: "", max_price: "" })}
+                  onClick={() => change({ type: value === "adoption" ? value : "", min_price: "", max_price: "", guarantee: "" })}
                   className={`px-4 min-h-10 rounded-full text-sm font-semibold transition-colors ${type === value ? "bg-[var(--t-text)] text-[var(--t-bg)]" : "text-[var(--t-text-secondary)]"}`}>
                   {t(value === "sale" ? "buy" : "adopt")}
                 </button>

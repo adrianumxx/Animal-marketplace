@@ -1,0 +1,92 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PawTrust: tre direzioni per la home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..800&family=Besley:wght@400..800&family=Public+Sans:wght@400..700&family=Familjen+Grotesk:wght@400..700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Public Sans",sans-serif;-webkit-font-smoothing:antialiased}img{display:block;width:100%;height:100%;object-fit:cover}
+h1,h2,h3,p,ul{margin:0;padding:0}h1,h2{text-wrap:balance}a{color:inherit}button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}[hidden]{display:none!important}
+.bar{position:sticky;top:0;z-index:20;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;background:#fff;color:#1c1c22;padding:8px 20px;border-bottom:1px solid #d9d9de;font-size:14px}
+.bar div{display:flex;gap:4px}.bar button{border:0;background:none;padding:10px 14px;border-radius:8px;font-weight:600}.bar button[aria-pressed=true]{background:#1c1c22;color:#fff}.bar p{flex:1 1 320px;line-height:1.4;color:#50505a}
+.nav{display:flex;align-items:center;gap:28px;padding:20px clamp(20px,4vw,64px);font-weight:600;font-size:15px}.nav b{font-size:21px;margin-right:auto}.nav a{text-decoration:none;padding:8px 0}.wrap{padding:0 clamp(20px,4vw,64px)}
+.partners{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,64px)}.partners h3{font-size:24px;margin-bottom:8px}.partners p{line-height:1.55;max-width:38ch;margin-bottom:14px}.partners a{font-weight:700;text-underline-offset:5px;display:inline-block;padding:8px 0}
+
+/* A */
+#a{--c:#1b6a91;font-family:"Bricolage Grotesque",sans-serif;color:#fff;background:var(--c);transition:background-color .7s}
+.a-hero{position:relative;min-height:calc(100svh - 58px);display:flex;flex-direction:column;overflow:hidden}
+.a-hero .pic{position:absolute;inset:0;opacity:0;transform:scale(1.05);transition:opacity .7s,transform 1.4s cubic-bezier(.16,1,.3,1)}.a-hero .pic.on{opacity:1;transform:none}
+.a-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgb(0 0 0/.5),rgb(0 0 0/.18) 55%,transparent 75%)}.a-hero>.nav,.a-hero>form{position:relative;z-index:1}
+.a-hero form{margin:auto 0 0;padding:0 clamp(20px,4vw,64px) clamp(28px,6vh,64px);max-width:1080px}
+.say{font-size:clamp(38px,6.6vw,104px);font-weight:700;line-height:1.08;letter-spacing:-.035em}
+.say select{appearance:none;border:0;border-bottom:.06em solid;border-radius:0;background:none;font-weight:700;letter-spacing:inherit;line-height:1.1;padding:0;field-sizing:content;max-width:100%}.say option{color:#111;font-size:18px;letter-spacing:0}
+.a-go{margin-top:32px;border:0;background:#fff;color:#111;border-radius:99px;font-weight:700;font-size:19px;padding:18px 32px}
+.a-next{padding-block:72px 88px}.a-next h2{font-size:clamp(30px,4vw,56px);letter-spacing:-.03em;margin-bottom:32px;max-width:18ch;line-height:1.05}
+.faces{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;margin-bottom:80px}.faces a{position:relative;height:440px;overflow:hidden;border-radius:6px;text-decoration:none}.faces span{position:absolute;inset:auto 0 0;padding:64px 20px 18px;background:linear-gradient(transparent,rgb(0 0 0/.72));font-size:18px;line-height:1.35}.faces b{display:block;font-size:24px}
+
+/* B */
+#b{--blue:#1f3f97;--gold:#f0c34a;--paper:#e9f0ee;--ink:#17233f;--red:#c21f3f;color:var(--ink);background:#cfdcea}
+.b-hero{min-height:calc(100svh - 58px);display:flex;flex-direction:column}.b-hero .nav b{font-family:Besley}
+.desk{flex:1;display:grid;place-items:center;padding:12px 20px 48px;perspective:2200px}
+.pass{position:relative;width:min(1120px,100%);height:clamp(500px,66vh,640px);transform-style:preserve-3d}
+.page{position:absolute;top:0;bottom:0;width:50%;background:var(--paper);padding:clamp(22px,3vw,44px);background-image:repeating-radial-gradient(circle at 0 100%,transparent 0 13px,rgb(31 63 151/.07) 13px 14px)}
+.left{left:0;border-radius:18px 0 0 18px;transform-origin:right;animation:open 1.5s cubic-bezier(.3,.9,.3,1) .35s both;display:flex;flex-direction:column;justify-content:center;backface-visibility:hidden}
+.right{right:0;border-radius:0 18px 18px 0;box-shadow:inset 24px 0 32px -24px rgb(23 35 63/.4),0 32px 60px -20px rgb(23 35 63/.5)}
+.cover{position:absolute;top:0;bottom:0;right:0;width:50%;background:var(--blue);color:var(--gold);border-radius:0 18px 18px 0;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;font-family:Besley;font-size:26px;transform-origin:left;animation:shut 1.5s cubic-bezier(.3,.9,.3,1) .35s both;backface-visibility:hidden}.cover svg{width:130px}
+@keyframes open{from{transform:rotateY(180deg)}to{transform:none}}@keyframes shut{from{transform:none}to{transform:rotateY(-180deg)}}
+.pass h1{font:700 clamp(32px,3.7vw,56px)/1.08 Besley;letter-spacing:-.02em}.left>p{font-size:18px;line-height:1.55;margin:18px 0 26px;max-width:40ch}
+.b-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.b-form label{font-size:14px;font-weight:600}.b-form select{display:block;width:100%;margin-top:4px;padding:12px;border:1.5px solid var(--ink);border-radius:6px;background:#fff}.b-form button{grid-column:1/-1;border:0;border-radius:6px;padding:16px;background:var(--blue);color:#fff;font-weight:700}
+.id{display:grid;grid-template-columns:42% 1fr;gap:22px}.id .ph{aspect-ratio:4/5;overflow:hidden;border-radius:4px}.id dl{margin:0}.id dt{font-size:13px;color:#4a5876}.id dd{margin:0 0 11px;font:600 18px Besley}
+.checks{list-style:none;margin-top:20px;border-top:1.5px solid var(--ink)}.checks li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgb(23 35 63/.25);font-size:15px}.checks b{font-weight:600}
+.stamp{position:absolute;right:9%;bottom:7%;color:var(--red);border:4px solid;border-radius:10px;padding:8px 14px;font:700 22px/1.15 Besley;transform:rotate(-11deg);mix-blend-mode:multiply;animation:stamp .3s cubic-bezier(.2,1.5,.5,1) 1.9s both}
+@keyframes stamp{from{opacity:0;transform:rotate(-11deg) scale(2.1)}}
+.b-next{background:var(--blue);color:#fff;padding-block:72px}.b-next h2{font:700 clamp(28px,3.6vw,48px)/1.12 Besley;max-width:22ch;margin-bottom:44px}.b-next h3{font-family:Besley;color:var(--gold)}
+
+/* C */
+#c{--g:#ffc53a;--ink:#133b2c;--off:#e4a81d;background:var(--g);color:var(--ink);font-family:"Familjen Grotesk",sans-serif}
+.c-hero{min-height:calc(100svh - 58px);display:flex;flex-direction:column}.c-top{display:flex;justify-content:space-between;align-items:end;gap:28px;flex-wrap:wrap;padding-top:8px}
+.c-top h1{font-size:clamp(40px,6vw,92px);line-height:.96;letter-spacing:-.045em;max-width:11ch}.home{border:0;padding:0;margin:0}.home legend{font-size:19px;font-weight:600;margin-bottom:10px}.home button{border:2px solid var(--ink);background:none;border-radius:99px;padding:12px 20px;font-weight:700;margin:0 4px 6px 0}.home button[aria-pressed=true]{background:var(--ink);color:var(--g)}
+.wall{position:relative;height:max(420px,calc(100svh - 370px));margin-top:20px;display:flex;align-items:flex-end;gap:clamp(8px,1.4vw,22px);border-bottom:14px solid var(--ink);background:repeating-linear-gradient(0deg,rgb(19 59 44/.28) 0 1px,transparent 1px calc(100%/3.6))}
+.wall a{position:relative;flex:var(--w);height:calc(var(--h)/180*100%);text-decoration:none;transition:opacity .4s,filter .4s;background:var(--off)}.wall a img{border-radius:6px 6px 0 0}.wall a.no{opacity:.28;filter:grayscale(1)}
+.wall span{position:absolute;left:0;bottom:100%;padding-bottom:8px;font-size:17px;line-height:1.2;white-space:nowrap}.wall b{display:block}
+.c-next{background:var(--ink);color:#fff6dd;padding-block:64px}.c-next h2{font-size:clamp(32px,4.4vw,64px);letter-spacing:-.035em;line-height:1;margin-bottom:44px;max-width:16ch}.c-next h3{color:var(--g)}
+
+@media(max-width:760px){.bar{position:static;padding:8px 12px}.bar button{padding:10px}.bar p{font-size:13px}.nav{gap:16px}.nav a:not(:last-child){display:none}.partners{grid-template-columns:1fr}
+.faces{grid-template-columns:1fr 1fr}.faces a{height:240px}.faces a:first-child{grid-column:1/-1;height:320px}.a-hero:after{background:linear-gradient(transparent 20%,rgb(0 0 0/.72))}
+.a-hero,.b-hero,.c-hero{min-height:calc(100svh - 130px)}.desk{perspective:none;padding:0 12px 32px}.pass{height:auto}.page{position:static;width:100%;border-radius:0;animation:none}.left{border-radius:14px 14px 0 0;padding-block:28px}.right{position:relative;border-radius:0 0 14px 14px;box-shadow:inset 0 20px 24px -22px rgb(23 35 63/.5)}.cover{display:none}.stamp{position:static;display:inline-block;margin-top:22px}
+.wall{overflow-x:auto;gap:14px;padding:0 20px;margin-inline:-20px;height:400px;scrollbar-width:none}.wall a{flex:0 0 var(--m)}.wall span{font-size:15px}}
+@media(min-width:761px){.pic[data-s=dog] img{transform:scale(1.36) translateX(12.5%)}.pic[data-s=cat] img{object-position:50% 35%}.pic[data-s=puppy] img,.pic[data-s=horse] img{transform:scale(1.3) translateX(11%)}.pic[data-s=horse] img{transform-origin:50% 100%}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style></head><body>
+<header class="bar"><div role="group" aria-label="Direzioni"><button data-go="a">A. Faccia a faccia</button><button data-go="b">B. Il passaporto</button><button data-go="c">C. A grandezza vera</button></div><p id="note" aria-live="polite"></p></header>
+
+<main id="a" lang="en"><section class="a-hero"><div class="pic" data-s="dog"></div><div class="pic" data-s="cat"></div><div class="pic" data-s="puppy"></div><div class="pic" data-s="horse"></div>
+<nav class="nav"><b>PawTrust</b><a href="#">Adopt</a><a href="#">Breeders</a><a href="#">Shelters</a><a href="#">Vets</a><a href="#">List an animal</a></nav>
+<form><h1 class="say">I want to <select aria-label="Adopt or buy"><option>adopt</option><option>buy</option></select><br><select id="sp" aria-label="Animal"><option value="dog">a dog</option><option value="cat">a cat</option><option value="puppy">a puppy</option><option value="horse">a horse</option></select> near <select aria-label="City"><option>Brussels</option><option>Antwerp</option><option>Amsterdam</option><option>Luxembourg</option></select></h1><button class="a-go" type="button">Show me who's there</button></form></section>
+<section class="a-next wrap"><h2>They're looking for someone too</h2><div class="faces"><a href="#"><img alt="Beagle looking up" data-p="1543466835-00a7907e9de1"><span><b>Beagle, 4 years</b>For adoption in Bruges</span></a><a href="#"><img alt="Tabby cat on a sofa" data-p="1518791841217-8f162f1e1131"><span><b>Tabby, 2 years</b>For adoption in Bruges</span></a><a href="#"><img alt="Shepherd on a beach" data-p="1587300003388-59208cc962cb"><span><b>Shepherd, 1 year</b>From a breeder in Ghent</span></a></div>
+<div class="partners"><div><h3>You run a shelter</h3><p>Put every animal waiting for a home in front of people who are looking near you.</p><a href="#">Publish your animals</a></div><div><h3>You're a vet</h3><p>Be the first clinic a new owner finds after choosing their animal.</p><a href="#">Add your clinic</a></div><div><h3>You're a breeder</h3><p>Show your papers once and let families contact you directly.</p><a href="#">Create your profile</a></div></div></section></main>
+
+<main id="b" lang="en" hidden><section class="b-hero"><nav class="nav"><b>PawTrust</b><a href="#">Adopt</a><a href="#">Breeders</a><a href="#">Shelters</a><a href="#">Vets</a><a href="#">List an animal</a></nav>
+<div class="desk"><div class="pass"><div class="page left"><h1>Know the animal before you meet it</h1><p>Every profile on PawTrust is reviewed by a person before it goes public.</p><form class="b-form"><label>I want to<select><option>Adopt</option><option>Buy</option></select></label><label>Animal<select><option>Dog</option><option>Cat</option><option>Horse</option></select></label><button type="button">Find an animal</button></form></div>
+<div class="page right"><div class="id"><div class="ph"><img alt="Young Australian Shepherd lying down" data-p="1601979031925-424e53b6caaa"></div><dl><dt>Breed</dt><dd>Australian Shepherd</dd><dt>Age</dt><dd>10 weeks</dd><dt>Lives in</dt><dd>Brussels</dd><dt>With</dt><dd>A reviewed breeder</dd></dl></div><ul class="checks"><li><b>Seller profile</b>Reviewed</li><li><b>Vaccination record</b>Provided</li><li><b>Microchip</b>Provided</li><li><b>Visit in person</b>Up to you</li></ul><div class="stamp">Profile<br>reviewed</div></div>
+<div class="cover" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor"><ellipse cx="50" cy="66" rx="23" ry="19"/><ellipse cx="20" cy="44" rx="9" ry="13" transform="rotate(-22 20 44)"/><ellipse cx="39" cy="25" rx="9" ry="14"/><ellipse cx="61" cy="25" rx="9" ry="14"/><ellipse cx="80" cy="44" rx="9" ry="13" transform="rotate(22 80 44)"/></svg>PawTrust</div></div></div></section>
+<section class="b-next wrap"><h2>The people who fill in these pages</h2><div class="partners"><div><h3>Shelters</h3><p>Give each animal its own page, with its story, its health and where to meet it.</p><a href="#">Publish your animals</a></div><div><h3>Vets</h3><p>List your clinic where new owners look for their first check-up.</p><a href="#">Add your clinic</a></div><div><h3>Breeders</h3><p>Upload your documents once. Families see that your profile was reviewed.</p><a href="#">Create your profile</a></div></div></section></main>
+
+<main id="c" lang="en" hidden><section class="c-hero"><nav class="nav"><b>PawTrust</b><a href="#">Adopt</a><a href="#">Breeders</a><a href="#">Shelters</a><a href="#">Vets</a><a href="#">List an animal</a></nav>
+<div class="wrap c-top"><h1>Who fits in your life?</h1><fieldset class="home"><legend>Where do you live?</legend><button type="button" data-f="1" aria-pressed="false">Apartment</button><button type="button" data-f="2" aria-pressed="false">House with garden</button><button type="button" data-f="3" aria-pressed="true">Land</button></fieldset></div>
+<div class="wrap" style="flex:1;display:flex;flex-direction:column"><div class="wall">
+<a href="#" data-n="1" style="--h:28;--w:1.1;--m:120px"><img alt="Tabby cat" data-p="1518791841217-8f162f1e1131"><span><b>Cat</b>25 cm</span></a>
+<a href="#" data-n="1" style="--h:32;--w:1;--m:110px"><img alt="French bulldog in a yellow hoodie" data-p="1583511655857-d19b40a7a54e"><span><b>French bulldog</b>30 cm</span></a>
+<a href="#" data-n="2" style="--h:54;--w:1;--m:120px"><img alt="Shepherd" data-p="1587300003388-59208cc962cb"><span><b>Shepherd</b>52 cm</span></a>
+<a href="#" data-n="2" style="--h:60;--w:.9;--m:120px"><img alt="Retriever holding a toy" data-p="1591946614720-90a587da4a36"><span><b>Retriever</b>58 cm</span></a>
+<a href="#" data-n="3" style="--h:160;--w:3.4;--m:320px"><img alt="White horse running" data-p="1553284965-83fd3e82fa5a"><span><b>Horse</b>165 cm</span></a></div></div></section>
+<section class="c-next wrap"><h2>Big or small, someone is caring for them now</h2><div class="partners"><div><h3>Shelters</h3><p>Show all your animals, from rabbits to horses, to people with the right home for them.</p><a href="#">Publish your animals</a></div><div><h3>Vets</h3><p>Say which animals you treat and be found by their new owners.</p><a href="#">Add your clinic</a></div><div><h3>Breeders</h3><p>Reach families whose home suits your breed.</p><a href="#">Create your profile</a></div></div></section></main>
+<script>
+const u=(i,w)=>`https://images.unsplash.com/photo-${i}?w=${w}&q=80&auto=format`,$$=s=>[...document.querySelectorAll(s)];
+$$('img[data-p]').forEach(i=>i.src=u(i.dataset.p,1100));
+const S={dog:['1583511655857-d19b40a7a54e','#1b6a91','center'],cat:['1574158622682-e40e69881006','#0c58a8','60% 35%'],puppy:['1576201836106-db1758fd1c97','#5a3a22','center'],horse:['1553284965-83fd3e82fa5a','#17301f','center']};
+$$('.pic').forEach(p=>{const[i,,pos]=S[p.dataset.s];p.innerHTML=`<img alt="" src="${u(i,2200)}" style="object-position:${pos}">`});
+const pick=k=>{$$('.pic').forEach(p=>p.classList.toggle('on',p.dataset.s===k));a.style.setProperty('--c',S[k][1])};const a=document.getElementById('a');
+document.getElementById('sp').onchange=e=>pick(e.target.value);pick('dog');
+$$('.home button').forEach(b=>b.onclick=()=>{$$('.home button').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('.wall a').forEach(x=>x.classList.toggle('no',+x.dataset.n>+b.dataset.f))});
+const N={a:'La ricerca è una frase da completare. Prova a cambiare animale: cambiano la foto e il colore del sito.',b:'La home è il passaporto europeo dell’animale, che si apre e viene timbrato. Mette davanti a tutto la fiducia.',c:'Ogni foto è alta quanto l’animale vero. Prova a scegliere dove abiti: restano accesi quelli adatti.'};
+const go=k=>{k=N[k]?k:'a';['a','b','c'].forEach(x=>document.getElementById(x).hidden=x!==k);$$('[data-go]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===k));note.textContent=N[k];scrollTo(0,0)};
+const note=document.getElementById('note');$$('[data-go]').forEach(b=>b.onclick=()=>{history.replaceState(0,'','#'+b.dataset.go);go(b.dataset.go)});document.addEventListener('click',e=>{if(e.target.closest('a[href="#"]'))e.preventDefault()});go(location.hash.slice(1));
+</script></body></html>

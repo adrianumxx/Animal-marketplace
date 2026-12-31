@@ -4,6 +4,9 @@ import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser, requirePermission } from "@/lib/auth";
 import { formatListing, LISTING_POPULATE, listingImageSchema, MAX_LISTING_IMAGES } from "@/lib/listing-format";
 import { escapeRegex, parsePageSize, parsePositiveInt } from "@/lib/listing-rules";
+import { CONFIRM_EMAIL, mailReady } from "@/lib/mail";
+import { endOldPromotions } from "@/lib/promotions";
+import { APPROVAL_NEEDED, isAdBlocked } from "@/lib/selling";
 import { connectDB } from "@/lib/mongodb";
 import { Breed, Listing, Species, SellerProfile, ShelterProfile } from "@/lib/models";
 
@@ -32,6 +35,7 @@ const listingCreateSchema = z.object({
   pedigree: z.boolean().optional().default(false),
   pedigree_organization: z.string().trim().max(120).optional().nullable(),
   ready_date: z.string().trim().max(40).optional().nullable(),
+  health_guarantee: z.boolean().optional().default(false),
   location_city: z.string().trim().max(120).optional().nullable(),
   location_country: z.string().trim().min(2).max(3).optional().default("BE"),
   status: listingStatusSchema.optional().default("draft"),
@@ -86,6 +90,7 @@ export async function GET(req: NextRequest) {
     if (gender) filter.gender = gender;
     if (type === "sale" || type === "adoption") filter.listing_type = type;
     if (pedigree) filter.pedigree = true;
+    if (sp.get("guarantee") === "true") filter.health_guarantee = true;
     if (verified) {
       const [sellerIds, shelterIds] = await Promise.all([
         SellerProfile.find({ verification_status: "verified" }).distinct("_id"),
@@ -112,7 +117,8 @@ export async function GET(req: NextRequest) {
     const sortObj: Record<string, 1 | -1> =
       sort === "price_asc" ? { price: 1 } :
       sort === "price_desc" ? { price: -1 } :
-      sort === "most_viewed" ? { view_count: -1 } : { created_at: -1 };
+      sort === "most_viewed" ? { view_count: -1 } : { is_featured: -1, created_at: -1 };
+    await endOldPromotions();
 
     const total = await Listing.countDocuments(filter);
     const rows = await Listing.find(filter)
@@ -162,6 +168,10 @@ export async function POST(req: NextRequest) {
       ? await ShelterProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>()
       : await SellerProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>();
     if (!owner) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+    if (p.status !== "draft") {
+      if (!user.email_verified && mailReady()) return NextResponse.json({ error: CONFIRM_EMAIL }, { status: 403 });
+      if (!isAdoption && (await isAdBlocked({ sellerId: owner._id, speciesId: p.species_id, country: p.location_country }))) return NextResponse.json({ error: APPROVAL_NEEDED }, { status: 403 });
+    }
     const safeStatus = p.status === "active" ? "pending_review" : p.status;
 
     const created = await Listing.create({
@@ -186,6 +196,7 @@ export async function POST(req: NextRequest) {
       pedigree: p.pedigree,
       pedigree_organization: p.pedigree_organization || null,
       ready_date: p.ready_date || null,
+      health_guarantee: !isAdoption && p.health_guarantee,
       location_city: p.location_city || null,
       location_country: p.location_country,
       status: safeStatus,

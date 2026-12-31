@@ -3,8 +3,10 @@
 import { useId } from "react";
 import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { GuaranteeTerms } from "@/components/deals/guarantee-offer";
 import { Field } from "@/components/ui/field";
 import { useListingForm, type ListingKind, type ListingValues } from "@/hooks/use-listing-form";
+import { GUARANTEE_DAYS } from "@/lib/deal-rules";
 import type { Listing, NamedOption } from "@/lib/api-client";
 
 const HEALTH = ["vaccinated", "dewormed", "vet_checked", "pedigree"] as const;
@@ -15,6 +17,7 @@ type TextKey = { [K in keyof ListingValues]: ListingValues[K] extends string ? K
 export function ListingForm({ kind, listing, onSaved, onCancel }: { kind: ListingKind; listing?: Listing; onSaved: () => void; onCancel: () => void }) {
   const t = useTranslations("dash");
   const tc = useTranslations("card");
+  const tg = useTranslations("guarantee");
   const locale = useLocale();
   const form = useListingForm(kind, listing, onSaved);
   const { values, set } = form;
@@ -56,6 +59,15 @@ export function ListingForm({ kind, listing, onSaved, onCancel }: { kind: Listin
         <legend className="text-sm font-semibold text-[var(--t-text)] mb-1">{t("health")}</legend>
         <div className="grid sm:grid-cols-2">{HEALTH.map((key) => <Check key={key} label={t(key)} checked={values[key]} onChange={(on) => set(key, on)} />)}</div>
       </fieldset>
+      {form.canGuarantee && (
+        <fieldset className="rounded-2xl border border-[var(--t-teal-text)] p-5">
+          <legend className="px-2 text-sm font-bold text-[var(--t-text)]">{tg("name", { days: GUARANTEE_DAYS })}</legend>
+          <p className="text-sm text-[var(--t-text)]">{tg("why")}</p>
+          <Check label={tg("choose")} checked={values.health_guarantee} onChange={(on) => set("health_guarantee", on)} />
+          <GuaranteeTerms />
+          <p className="mt-2 text-sm text-[var(--t-text-secondary)]">{tg("change")}</p>
+        </fieldset>
+      )}
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label={t("microchip")} hint={t("microchipHint")}><input maxLength={80} {...bind("microchip_number")} /></Field>
         <Field label={t("readyDate")}><input type="date" {...bind("ready_date")} /></Field>

@@ -4,18 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { PromoteListing } from "@/components/dashboard/promote";
 import { ListingForm } from "@/components/dashboard/listing-form";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { ListingKind } from "@/hooks/use-listing-form";
-import { api, type Listing } from "@/lib/api-client";
+import { api, type Listing, type OffersData } from "@/lib/api-client";
 import { formatPrice } from "@/lib/utils";
 
 const ACTION = "inline-flex items-center min-h-10 px-3 rounded-lg text-sm font-semibold text-[var(--t-text-secondary)] hover:text-[var(--t-text)] hover:bg-[var(--t-fill-strong)]";
 
-interface ManagerProps { kind: ListingKind; listings: Listing[]; canPublish: boolean; onChanged: () => Promise<void> }
+interface ManagerProps { kind: ListingKind; listings: Listing[]; canPublish: boolean; offers?: OffersData; onChanged: () => Promise<void> }
 
-export function ListingManager({ kind, listings, canPublish, onChanged }: ManagerProps) {
+export function ListingManager({ kind, listings, canPublish, offers, onChanged }: ManagerProps) {
   const t = useTranslations("dash");
   const [editing, setEditing] = useState<Listing | "new" | null>(null);
   const saved = () => { setEditing(null); void onChanged(); };
@@ -26,14 +27,14 @@ export function ListingManager({ kind, listings, canPublish, onChanged }: Manage
       {canPublish && <button type="button" onClick={() => setEditing("new")} className="btn-primary mb-5">{t("newListing")}</button>}
       {listings.length === 0 ? <EmptyState title={t("none")} hint={t("noneHint")} /> : (
         <ul className="divide-y divide-[var(--t-border)] border-y border-[var(--t-border)]">
-          {listings.map((listing) => <Row key={listing.id} listing={listing} onEdit={() => setEditing(listing)} onChanged={onChanged} />)}
+          {listings.map((listing) => <Row key={listing.id} listing={listing} offers={offers} onEdit={() => setEditing(listing)} onChanged={onChanged} />)}
         </ul>
       )}
     </>
   );
 }
 
-function Row({ listing, onEdit, onChanged }: { listing: Listing; onEdit: () => void; onChanged: () => Promise<void> }) {
+function Row({ listing, offers, onEdit, onChanged }: { listing: Listing; offers?: OffersData; onEdit: () => void; onChanged: () => Promise<void> }) {
   const t = useTranslations("dash");
   const tc = useTranslations("card");
   const locale = useLocale();
@@ -70,6 +71,7 @@ function Row({ listing, onEdit, onChanged }: { listing: Listing; onEdit: () => v
         {!["active", "pending_review"].includes(listing.status) && <button type="button" onClick={() => setStatus("pending_review", t("sentReview"))} className={ACTION}>{t("publish")}</button>}
         <ConfirmButton title={t("deleteTitle", { name: title })} text={t("deleteText")} confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={() => run(() => api.listings.delete(listing.id), t("deleted"))} className={`${ACTION} !text-[var(--t-accent-text)]`}>{t("delete")}</ConfirmButton>
       </div>
+      {offers?.enabled && !adoption && listing.status === "active" && <PromoteListing id={listing.id} title={title} until={listing.featured_until} offers={offers} onBought={onChanged} />}
     </li>
   );
 }

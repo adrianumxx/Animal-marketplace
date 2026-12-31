@@ -71,6 +71,7 @@ export interface SearchableListing {
   ageWeeks: number | null;
   pedigree: boolean;
   verified: boolean;
+  guarantee?: boolean;
   text: string;
 }
 
@@ -89,6 +90,7 @@ export function matchesSavedSearch(params: Record<string, string>, listing: Sear
   if (minAge && (listing.ageWeeks ?? 0) < minAge) return false;
   if (maxAge && (listing.ageWeeks === null || listing.ageWeeks > maxAge)) return false;
   if (params.pedigree === "true" && !listing.pedigree) return false;
+  if (params.guarantee === "true" && !listing.guarantee) return false;
   if (params.verified === "true" && !listing.verified) return false;
   if (params.location && !includes(listing.city, params.location) && listing.country !== params.location.toUpperCase()) return false;
   return !params.search || includes(`${listing.text} ${listing.city}`, params.search);

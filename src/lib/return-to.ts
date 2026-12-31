@@ -22,3 +22,6 @@ export function homeForCapabilities(locale: string, capabilities: readonly strin
   if (capabilities.includes("vet")) return `/${locale}/dashboard/vet`;
   return `/${locale}`;
 }
+
+/** Emailed links carry their token after the #, where servers never see it. */
+export const tokenFromLink = () => window.location.hash.slice(1);

@@ -34,7 +34,7 @@ export function RegisterForm() {
     setError("");
     setBusy(true);
     try {
-      const { token, user, seller_id } = await api.auth.signup({ ...form, role, business_name: role === "buyer" ? undefined : form.business_name });
+      const { token, user, seller_id } = await api.auth.signup({ ...form, role, locale, business_name: role === "buyer" ? undefined : form.business_name });
       localStorage.setItem("pt_token", token);
       localStorage.setItem("pt_user", JSON.stringify({ ...user, seller_id }));
       router.push(next ?? (role === "buyer" ? `/${locale}/account` : homeForCapabilities(locale, [role])));

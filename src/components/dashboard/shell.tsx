@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import * as Tabs from "@radix-ui/react-tabs";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Info } from "lucide-react";
 
 interface ShellProps {
-  title: string; subtitle: string; status?: string; publicHref?: string;
+  title: string; subtitle: string; status?: string; publicHref?: string; extra?: React.ReactNode;
   tabs: { id: string; label: string; content: React.ReactNode }[];
 }
 
-export function DashboardShell({ title, subtitle, status, publicHref, tabs }: ShellProps) {
+export function DashboardShell({ title, subtitle, status, publicHref, extra, tabs }: ShellProps) {
   const t = useTranslations("dash");
+  const tr = useTranslations("reviews");
+  const locale = useLocale();
   const verified = status === "verified";
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
@@ -20,7 +22,11 @@ export function DashboardShell({ title, subtitle, status, publicHref, tabs }: Sh
           <h1 className="text-2xl font-bold text-[var(--t-text)]">{title}</h1>
           <p className="text-sm text-[var(--t-text-secondary)]">{subtitle}</p>
         </div>
-        {verified && publicHref && <Link href={publicHref} className="btn-secondary text-sm">{t("publicProfile")}</Link>}
+        <div className="flex flex-wrap gap-2">
+          {extra}
+          <Link href={`/${locale}/reviews`} className="btn-secondary text-sm">{tr("title")}</Link>
+          {verified && publicHref && <Link href={publicHref} className="btn-secondary text-sm">{t("publicProfile")}</Link>}
+        </div>
       </div>
       {!verified && <p className="flex gap-3 rounded-xl border border-[var(--t-border-hover)] bg-[var(--t-surface)] p-4 mb-6 text-sm text-[var(--t-text)]"><Info size={18} aria-hidden className="shrink-0 text-[var(--t-gold-text)]" /> {t(status === "rejected" ? "rejected" : "pending")}</p>}
       <Tabs.Root defaultValue={tabs[0].id}>

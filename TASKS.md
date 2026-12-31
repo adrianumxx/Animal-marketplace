@@ -56,13 +56,35 @@ Prova: **[V]** visto dal vivo, **[C]** letto nel codice.
 
 ## Servono decisioni o chiavi
 - [ ] Pagamenti (Stripe), email (Resend), foto (Cloudinary)
-- [ ] Recupero password e verifica email: richiedono l'invio di email
+- [x] Recupero password e verifica email: pronti; per inviare davvero servono `RESEND_API_KEY` e `MAIL_FROM`
 - [ ] Limite di richieste condiviso tra server: ora è in memoria
 - [ ] Pagine legali solo in inglese: da tradurre e far controllare a un legale ("PawTrust BV", email privacy@pawtrust.eu)
-- [ ] Recensioni: restano chiuse finché non esiste un acquisto confermato
-- [ ] Eliminazione account ed esportazione dati (GDPR): oggi solo su richiesta via email
+- [x] Recensioni di privati, allevatori e rifugi: solo dopo un Safe Deal concluso con quel profilo
+- [x] Recensioni dei veterinari: subito pubbliche se la clinica conferma la visita nella chat, altrimenti le approva l'admin e sono segnate "visita non confermata"
+- [x] Recensioni reciproche: venditori, rifugi e veterinari valutano il cliente (testo visibile solo a lui, voto visibile a chi riceve una sua richiesta)
+- [x] Invito automatico a entrambi, in app e via email, a fine Safe Deal, dopo un rimborso per un problema segnalato e dopo una visita confermata. Pagina `/reviews`
+- [ ] Prima del lancio: controllare che il database vero non abbia recensioni doppie, altrimenti l'indice che le blocca non si crea
+- [x] Eliminazione account ed esportazione dati (GDPR) dalla pagina account
 - [ ] Area admin solo in inglese
 - [ ] Nessun controllo automatico su GitHub (CI)
 
+## Modello di guadagno (deciso il 2026-12-31)
+- [x] Privati e allevatori: pubblicano gratis; messa in evidenza in prova (9 euro per 7 giorni, 29 euro per 30: prezzi proposti, da confermare) e commissione del 6%
+- [x] Safe Deal in prova (soldi finti): caparra 20%, visita, conferma o segnalazione, rimborso, decisione admin, recensioni solo dopo l'acquisto, 10 euro per adozione. Spento di default (`SAFE_DEAL_MODE=off`); la prova funziona solo con un database locale
+- [x] Garanzia salute 30 giorni, in prova: la sceglie il venditore annuncio per annuncio (spenta di default, solo vendite). Badge, filtro di ricerca, caparra bloccata 30 giorni dopo la consegna, segnalazione con cure, rimborso o cambio a scelta del cliente, decisione admin. Con la garanzia la visita va fatta entro 45 giorni invece di 60
+- [ ] Garanzia: far controllare il testo a un legale (si aggiunge ai diritti di legge) e chiarire il recesso di 14 giorni per gli acquisti online
+- [ ] Garanzia e scadenze Safe Deal: ora si chiudono quando qualcuno apre i Safe Deal; con i soldi veri serve un controllo automatico giornaliero
+- [ ] Safe Deal reale: Stripe Connect e webhook; mai fondi sul conto di PawTrust. Prima inviare `docs/stripe-richiesta-animali.md`
+- [x] Commissione decisa: 6%. Stripe costa circa 1,5% + 0,25 euro per carta europea, piu' 2 euro al mese per venditore attivo e 0,25% + 0,10 euro per versamento
+- [ ] Decidere le regole delle contestazioni e chi le gestisce; farle controllare a un legale con i termini d'uso
+- [x] Veterinari: abbonamento in prova, 3 mesi gratis poi 29 euro ogni 30 giorni (prezzo proposto, da confermare)
+- [x] Rifugi: gratis; 10 euro fissi a PawTrust da chi adotta (in prova)
+- [x] Belgio: annunci di cani e gatti bloccati senza numero di riconoscimento (`BE_PRIVATE_DOG_CAT_ADS=allowed` toglie il blocco); non nasconde gli annunci gia' online
+- [ ] BLOCCO LEGALE Belgio: chiedere il riconoscimento come media specializzato a Dierenwelzijn Vlaanderen; verificare Vallonia e Bruxelles
+- [ ] Reg. UE 2026/1818, art. 21 (dal 2028): avviso sul possesso responsabile e codice di verifica negli annunci di cani e gatti
+
 ## Stato
-Branch: `fix/full-audit`, niente commit. Prossimo: decidere commit, poi email (recupero password) e pagamenti.
+- [x] Home a frase (direzione A), passaporto dell'animale negli annunci (direzione B), Safe Deal guidato con controlli e codice di consegna
+- [ ] Foto originali per la home: quella del cane mostra un marchio
+
+Branch: `fix/full-audit`. Ultimo commit `60d42ff`; tutto il resto non ancora in un commit. Prossimo: chiavi Stripe, Resend e Cloudinary.

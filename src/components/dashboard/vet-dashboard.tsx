@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check } from "@/components/dashboard/listing-form";
+import { VetSubscription } from "@/components/dashboard/promote";
 import { ProfileForm } from "@/components/dashboard/profile-form";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { LoadState } from "@/components/ui/load-state";
@@ -14,7 +15,10 @@ const LISTS = ["services", "specializations", "languages"] as const;
 const FIELDS = ["clinic_name", "bio_en", "location_city", "phone", "website_url", "booking_url", ...LISTS];
 const DEFAULT_HOURS = { open: "09:00", close: "18:00" };
 type Hours = Record<number, { open: string; close: string } | undefined>;
-const loadVet = async () => (await api.vetDash.me()).profile;
+async function loadVet() {
+  const [{ profile }, offers] = await Promise.all([api.vetDash.me(), api.promotions.offers()]);
+  return { profile, offers };
+}
 const splitList = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
 
 export function VetDashboard() {
@@ -22,9 +26,12 @@ export function VetDashboard() {
   const locale = useLocale();
   const { data, failed, reload } = useLoad(loadVet);
   if (!data) return <LoadState failed={failed} onRetry={reload} />;
+  const { profile, offers } = data;
+  const approved = profile.verification_status === "verified";
+  const subscription = { id: "subscription", label: t("tabSubscription"), content: <VetSubscription offers={offers} approved={approved} onBought={reload} /> };
   return (
-    <DashboardShell title={data.clinic_name ?? ""} subtitle={t("vet")} status={data.verification_status} publicHref={`/${locale}/vets/${data.slug}`}
-      tabs={[{ id: "profile", label: t("tabProfile"), content: <VetProfile profile={data} onSaved={reload} /> }]} />
+    <DashboardShell title={profile.clinic_name ?? ""} subtitle={t("vet")} status={profile.verification_status} publicHref={`/${locale}/vets/${profile.slug}`}
+      tabs={[{ id: "profile", label: t("tabProfile"), content: <VetProfile profile={profile} onSaved={reload} /> }, ...(offers.enabled ? [subscription] : [])]} />
   );
 }
 

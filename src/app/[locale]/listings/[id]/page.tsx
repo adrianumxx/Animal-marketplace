@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Award, CheckCircle2, ChevronLeft, CircleHelp, FileText, Fingerprint, Heart, MapPin, PawPrint, Shield, ShieldAlert, Star, Syringe } from "lucide-react";
+import { ChevronLeft, FileText, MapPin, PawPrint, ShieldAlert, Star } from "lucide-react";
+import { SafeDealCard } from "@/components/deals/safe-deal-card";
+import { AnimalPassport } from "@/components/marketplace/animal-passport";
 import { InquiryForm } from "@/components/marketplace/inquiry-form";
 import { ListingCard } from "@/components/marketplace/listing-card";
 import { ListingGallery } from "@/components/marketplace/listing-gallery";
@@ -12,6 +14,7 @@ import { FavoriteButton } from "@/components/ui/favorite-button";
 import { ShareButton } from "@/components/ui/share-button";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { getAuthUser } from "@/lib/auth";
+import { safeDealMode } from "@/lib/payments";
 import { getListingDetail, getSimilarListings, type PublicListing } from "@/lib/public-data";
 import { loginPath } from "@/lib/return-to";
 import { formatAge, formatPrice } from "@/lib/utils";
@@ -49,6 +52,7 @@ export default async function ListingDetailPage({ params }: Props) {
   const description = localize(listing.description, locale);
   const isAdoption = listing.listing_type === "adoption";
   const priceLabel = isAdoption ? t("forAdoption") : formatPrice(listing.price, locale);
+  const safeDeal = safeDealMode() !== "off";
   const facts = [
     { label: t("breed"), value: breed },
     { label: t("age"), value: listing.age_weeks ? formatAge(listing.age_weeks, locale) : "" },
@@ -79,14 +83,12 @@ export default async function ListingDetailPage({ params }: Props) {
               <h1 className="text-2xl lg:text-4xl font-bold text-[var(--t-text)] tracking-[-0.02em] text-balance">{title}</h1>
               <p className="flex items-center gap-1.5 text-[var(--t-text-secondary)] mt-3"><MapPin size={15} aria-hidden /> {[listing.location_city, listing.location_country].filter(Boolean).join(", ")}</p>
             </header>
-            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 border-y border-[var(--t-border)] py-6">
-              {facts.map(({ label, value }) => <div key={label}><dt className="text-sm text-[var(--t-text-muted)]">{label}</dt><dd className="font-semibold text-[var(--t-text)] capitalize">{value}</dd></div>)}
-            </dl>
+            <AnimalPassport listing={listing} title={title} locale={locale} facts={facts} />
             <section>
               <h2 className="text-lg font-bold text-[var(--t-text)] mb-3">{t("description")}</h2>
               <p className="text-[var(--t-text-secondary)] leading-relaxed whitespace-pre-line max-w-prose">{description || t("noDescription")}</p>
             </section>
-            <HealthSection listing={listing} t={t} />
+            <DocumentsSection listing={listing} t={t} />
           </div>
 
           <aside id="contact" className="scroll-mt-24">
@@ -98,8 +100,9 @@ export default async function ListingDetailPage({ params }: Props) {
                 {viewer ? <InquiryForm listingId={listing.id} />
                   : <Link href={loginPath(locale, `/${locale}/listings/${listing.id}`)} className="btn-primary w-full inline-flex justify-center">{t("signInToContact")}</Link>}
               </div>
+              {safeDeal && <SafeDealCard listingId={listing.id} kind={isAdoption ? "adoption" : "sale"} price={listing.price} guarantee={listing.health_guarantee} userId={viewer?.userId ?? null} locale={locale} />}
               <OwnerCard listing={listing} locale={locale} t={t} verifiedLabel={tc("verified")} />
-              <p className="flex gap-3 rounded-2xl border border-[var(--t-border)] p-4 text-sm text-[var(--t-text-secondary)]"><ShieldAlert size={18} aria-hidden className="shrink-0 text-[var(--t-gold-text)]" /> {t("safety")}</p>
+              <p className="flex gap-3 rounded-2xl border border-[var(--t-border)] p-4 text-sm text-[var(--t-text-secondary)]"><ShieldAlert size={18} aria-hidden className="shrink-0 text-[var(--t-gold-text)]" /> {t(safeDeal ? "safetyDeal" : "safety")}</p>
             </div>
           </aside>
         </div>
@@ -121,29 +124,10 @@ export default async function ListingDetailPage({ params }: Props) {
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
-function HealthSection({ listing, t }: { listing: PublicListing; t: Translate }) {
-  const checks = [
-    { icon: Fingerprint, label: t("microchipped"), ok: listing.microchipped },
-    { icon: Syringe, label: t("vaccinated"), ok: listing.vaccinated },
-    { icon: Shield, label: t("dewormed"), ok: listing.dewormed },
-    { icon: Heart, label: t("vetChecked"), ok: listing.vet_checked },
-    { icon: Award, label: t("pedigree"), ok: listing.pedigree },
-  ];
+function DocumentsSection({ listing, t }: { listing: PublicListing; t: Translate }) {
   return (
     <section>
-      <h2 className="text-lg font-bold text-[var(--t-text)] mb-3">{t("health")}</h2>
-      <ul className="grid sm:grid-cols-2 gap-x-8 divide-y divide-[var(--t-border)] sm:divide-y-0">
-        {checks.map(({ icon: Icon, label, ok }) => (
-          <li key={label} className="flex items-center gap-3 py-2.5">
-            <Icon size={18} aria-hidden className={ok ? "text-[var(--t-teal-text)]" : "text-[var(--t-text-muted)]"} />
-            <span className="font-medium text-[var(--t-text)]">{label}</span>
-            <span className="ml-auto flex items-center gap-1 text-sm text-[var(--t-text-secondary)]">
-              {ok ? <CheckCircle2 size={14} aria-hidden /> : <CircleHelp size={14} aria-hidden />}{t(ok ? "declared" : "notProvided")}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <h3 className="font-bold text-[var(--t-text)] mt-6 mb-2">{t("documents")}</h3>
+      <h2 className="text-lg font-bold text-[var(--t-text)] mb-3">{t("documents")}</h2>
       {listing.documents.length === 0 ? <p className="text-sm text-[var(--t-text-secondary)]">{t("noDocuments")}</p> : (
         <ul className="flex flex-wrap gap-2">
           {listing.documents.map((doc: { name: string; url: string }) => (

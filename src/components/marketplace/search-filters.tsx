@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { GUARANTEE_DAYS } from "@/lib/deal-rules";
 import type { SearchFilters } from "@/lib/search-params";
 
 const TYPING_DELAY_MS = 400;
@@ -11,6 +12,7 @@ const AGES = [["0", "12"], ["13", "26"], ["27", "52"], ["53", ""]] as const;
 interface FilterProps {
   filters: SearchFilters;
   cities: string[];
+  guarantee: boolean;
   onChange: (patch: SearchFilters) => void;
 }
 
@@ -39,8 +41,9 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export function SearchFilterPanel({ filters, cities, onChange }: FilterProps) {
+export function SearchFilterPanel({ filters, cities, guarantee, onChange }: FilterProps) {
   const t = useTranslations("browse");
+  const tg = useTranslations("guarantee");
   const tc = useTranslations("home.categories");
   const labelClass = "block text-sm font-semibold text-[var(--t-text)] mb-2";
   const age = `${filters.min_age ?? ""}-${filters.max_age ?? ""}`;
@@ -80,6 +83,7 @@ export function SearchFilterPanel({ filters, cities, onChange }: FilterProps) {
       </div>
       <div className="border-t border-[var(--t-border)] pt-3">
         <Toggle label={t("verifiedOnly")} checked={filters.verified === "true"} onChange={(on) => onChange({ verified: on ? "true" : "" })} />
+        {guarantee && <Toggle label={tg("name", { days: GUARANTEE_DAYS })} checked={filters.guarantee === "true"} onChange={(on) => onChange({ guarantee: on ? "true" : "" })} />}
         <Toggle label={t("pedigree")} checked={filters.pedigree === "true"} onChange={(on) => onChange({ pedigree: on ? "true" : "" })} />
       </div>
     </div>

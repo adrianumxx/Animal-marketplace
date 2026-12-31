@@ -7,6 +7,7 @@ import { Globe, MapPin, Phone, Star } from "lucide-react";
 import { ListingCard } from "@/components/marketplace/listing-card";
 import { DonatePanel } from "@/components/shelter/donate-panel";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ReviewList } from "@/components/ui/review-list";
 import { MessageButton } from "@/components/ui/message-button";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { paymentsEnabled } from "@/lib/payments";
@@ -57,6 +58,7 @@ export default async function ShelterDetailPage({ params }: Props) {
           <h2 className="text-xl font-bold text-[var(--t-text)] mb-5">{t("animals")}</h2>
           {data.listings.length === 0 ? <EmptyState title={t("none")} /> : <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">{data.listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div>}
         </section>
+        <ReviewList reviews={data.reviews} title={tv("reviews")} />
         {shelter.donation_enabled !== false && (paymentsEnabled() ? <DonatePanel shelterId={shelter.id} shelterName={shelter.organization_name} />
           : <section className="border-t border-[var(--t-border)] pt-6"><h2 className="font-bold text-[var(--t-text)]">{t("donateTitle")}</h2><p className="text-sm text-[var(--t-text-secondary)] mt-1 max-w-prose">{t("donateText")}</p></section>)}
       </div>

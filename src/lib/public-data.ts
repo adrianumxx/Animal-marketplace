@@ -1,19 +1,8 @@
-import { verifiedDocuments } from "@/lib/listing-format";
+import { offersGuarantee, verifiedDocuments } from "@/lib/listing-format";
+import { endOldPromotions, listedVets } from "@/lib/promotions";
 import { connectDB, hasMongoConfig } from "@/lib/mongodb";
-import { Listing, SellerProfile, ShelterProfile, VetProfile, Species, Breed, Review } from "@/lib/models";
-
-async function reviewsFor(filter: Record<string, unknown>) {
-  const rows = await Review.find(filter).sort({ created_at: -1 }).limit(50)
-    .populate({ path: "reviewer_id", select: "full_name" }).lean();
-  return rows.map((r) => ({
-    id: String((r as Record<string, unknown>)._id),
-    rating: Number(r.rating ?? 0),
-    title: (r.title as string) ?? "",
-    body: (r.body as string) ?? "",
-    reviewer: { full_name: ((r.reviewer_id as { full_name?: string })?.full_name) ?? "Buyer" },
-    created_at: r.created_at as string,
-  }));
-}
+import { Listing, SellerProfile, ShelterProfile, VetProfile, Species, Breed } from "@/lib/models";
+import { reviewsFor } from "@/lib/reviews";
 
 type JsonRecord = Record<string, unknown>;
 type LocalizedText = Record<string, string>;
@@ -57,6 +46,7 @@ function formatListing(row: JsonRecord) {
     pedigree: Boolean(row.pedigree),
     pedigree_organization: (row.pedigree_organization as string | null) ?? null,
     ready_date: (row.ready_date as string | null) ?? null,
+    health_guarantee: offersGuarantee(row),
     location_city: String(row.location_city ?? ""),
     location_country: String(row.location_country ?? ""),
     status: String(row.status ?? "active"),
@@ -103,6 +93,7 @@ export type PublicListing = ReturnType<typeof formatListing>;
 async function safeQuery<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   if (!hasMongoConfig()) return fallback;
   await connectDB();
+  await endOldPromotions();
   return fn();
 }
 
@@ -150,6 +141,7 @@ export async function getShelterBySlug(slug: string) {
     return {
       shelter: { ...shelter, id: String(shelter._id) },
       listings: listings.map((r) => formatListing(r as JsonRecord)),
+      reviews: await reviewsFor({ shelter_id: shelter._id }),
     };
   }, null);
 }
@@ -232,7 +224,7 @@ export async function getPlatformStats() {
       Listing.countDocuments({ status: "active" }),
       SellerProfile.countDocuments({ verification_status: "verified", has_breeder_profile: true }),
       ShelterProfile.countDocuments({ verification_status: "verified" }),
-      VetProfile.countDocuments({ verification_status: "verified" }),
+      VetProfile.countDocuments(listedVets()),
     ]);
     return { listings, breeders, shelters, vets };
   }, { listings: 0, breeders: 0, shelters: 0, vets: 0 });
@@ -292,7 +284,7 @@ export async function getSellerBySlug(slug: string) {
 
 export async function getVetBySlug(slug: string) {
   return safeQuery(async () => {
-    const vet = await VetProfile.findOne({ slug, verification_status: "verified" }).lean<JsonRecord>();
+    const vet = await VetProfile.findOne({ slug, ...listedVets() }).lean<JsonRecord>();
     if (!vet) return null;
     return { vet: { ...vet, id: String(vet._id), rating: Number(vet.rating ?? 0), review_count: Number(vet.review_count ?? 0) }, reviews: await reviewsFor({ vet_id: vet._id }) };
   }, null);
@@ -300,7 +292,7 @@ export async function getVetBySlug(slug: string) {
 
 export async function getVerifiedVets(limit = 24) {
   return safeQuery(async () => {
-    const rows = await VetProfile.find({ verification_status: "verified" })
+    const rows = await VetProfile.find(listedVets())
       .sort({ rating: -1 })
       .limit(limit)
       .lean();

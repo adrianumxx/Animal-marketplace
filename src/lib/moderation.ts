@@ -1,12 +1,20 @@
 import { SellerProfile, ShelterProfile, VetProfile, Listing, ListingDocument } from "@/lib/models";
+import { extendFrom, VET_TRIAL_DAYS } from "@/lib/promotion-rules";
+import { decideReview, pendingReviews } from "@/lib/reviews";
+import { isAdBlocked } from "@/lib/selling";
 import { createNotification, notifyMatchingSavedSearches } from "@/lib/notifications";
 
-export const MODERATION_TARGETS = ["seller", "shelter", "vet", "listing", "document"] as const;
+export const MODERATION_TARGETS = ["seller", "shelter", "vet", "listing", "document", "review"] as const;
 export type ModerationTarget = (typeof MODERATION_TARGETS)[number];
 export type ModerationAction = "approve" | "reject";
 type Row = Record<string, unknown>;
 
 const QUEUE_LIMIT = 50;
+const AD_BLOCKED = "This seller needs a breeder approval number to advertise dogs or cats in Belgium";
+
+/** Something the admin can fix, so the message is shown to them. */
+export class ModerationError extends Error {}
+
 const PROFILE_TARGETS = {
   seller: { model: SellerProfile, label: "seller", link: "/dashboard" },
   shelter: { model: ShelterProfile, label: "shelter", link: "/dashboard/shelter" },
@@ -23,17 +31,18 @@ export async function getModerationQueue() {
     { path: "seller_id", select: "business_name verification_status" },
     { path: "shelter_id", select: "organization_name verification_status" },
   ];
-  const [sellers, shelters, vets, listings, documents] = await Promise.all([
+  const [sellers, shelters, vets, listings, documents, reviews] = await Promise.all([
     SellerProfile.find(profiles).sort({ created_at: -1 }).limit(QUEUE_LIMIT).lean(),
     ShelterProfile.find(profiles).sort({ created_at: -1 }).limit(QUEUE_LIMIT).lean(),
     VetProfile.find(profiles).sort({ created_at: -1 }).limit(QUEUE_LIMIT).lean(),
     Listing.find({ status: "pending_review" }).sort({ created_at: -1 }).limit(QUEUE_LIMIT).populate(owner).lean(),
     ListingDocument.find({ verified: false, confidence: null }).sort({ created_at: -1 }).limit(QUEUE_LIMIT)
       .populate({ path: "seller_id", select: "business_name" }).lean(),
+    pendingReviews(QUEUE_LIMIT),
   ]);
   return {
     sellers: withId(sellers), shelters: withId(shelters), vets: withId(vets),
-    listings: withId(listings), documents: withId(documents),
+    listings: withId(listings), documents: withId(documents), reviews: withId(reviews),
   };
 }
 
@@ -45,6 +54,10 @@ async function moderateProfile(target: ProfileTarget, id: string, approved: bool
   };
   // The three models share these fields, but their union has no common call signature.
   const doc = await (model as typeof SellerProfile).findByIdAndUpdate(id, update, { returnDocument: "after" }).lean<Row>();
+  // The free months start when the clinic goes public, and only the first time.
+  if (target === "vet" && approved) {
+    await VetProfile.updateOne({ _id: id, subscription_until: null }, { $set: { subscription_until: extendFrom(null, VET_TRIAL_DAYS, new Date()) } });
+  }
   if (doc?.user_id) {
     await createNotification({
       userId: String(doc.user_id),
@@ -65,6 +78,8 @@ async function listingOwnerUserId(listing: Row): Promise<string | null> {
 }
 
 async function moderateListing(id: string, approved: boolean, notes: string) {
+  const listing = approved ? await Listing.findById(id).select("seller_id species_id location_country").lean<Row>() : null;
+  if (listing && (await isAdBlocked({ sellerId: listing.seller_id, speciesId: listing.species_id, country: String(listing.location_country ?? "") }))) throw new ModerationError(AD_BLOCKED);
   const doc = await Listing.findByIdAndUpdate(
     id,
     { status: approved ? "active" : "draft", published_at: approved ? new Date() : null },
@@ -104,5 +119,6 @@ export async function moderate(target: ModerationTarget, id: string, action: Mod
   const approved = action === "approve";
   if (isProfileTarget(target)) return moderateProfile(target, id, approved, notes);
   if (target === "listing") return moderateListing(id, approved, notes);
+  if (target === "review") return decideReview(id, approved);
   return moderateDocument(id, approved, notes);
 }

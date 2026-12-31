@@ -5,8 +5,6 @@ export type Capability = "seller" | "shelter" | "vet";
 
 export interface SellerPlan {
   monthly: number;
-  sd_fee: number;   // Safe Deal fee %
-  min_fee: number;  // minimum Safe Deal fee (EUR)
   boosts: number;   // monthly boosts included
 }
 export interface ShelterPlan {
@@ -22,9 +20,9 @@ export interface VetPlan {
 
 export const PLANS = {
   seller: [
-    { monthly: 0, sd_fee: 15, min_fee: 49, boosts: 0 }, // tier 0 — private seller / breeder free
-    { monthly: 49, sd_fee: 7, min_fee: 39, boosts: 1 }, // tier 1 — breeder pro
-    { monthly: 99, sd_fee: 5, min_fee: 29, boosts: 3 }, // tier 2 — breeder elite
+    { monthly: 0, boosts: 0 }, // tier 0 — private seller / breeder free
+    { monthly: 49, boosts: 1 }, // tier 1 — breeder pro
+    { monthly: 99, boosts: 3 }, // tier 2 — breeder elite
   ] as SellerPlan[],
   shelter: [
     { monthly: 0, listing_fee: 0, adoption_fee: 0, donation_fee: 0, tip: true },

@@ -42,6 +42,7 @@ export function LoginForm() {
         <Field label={t("password")} required><input type="password" autoComplete="current-password" className="input-dark w-full" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">{t(busy ? "busy" : "submit")}</button>
       </form>
+      <p className="text-sm mt-4"><Link href={`/${locale}/forgot-password`} className="font-semibold text-[var(--t-text-secondary)] hover:underline">{t("forgot")}</Link></p>
       <p className="text-sm text-[var(--t-text-secondary)] mt-6">{t("noAccount")} <Link href={`/${locale}/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[var(--t-accent-text)] hover:underline">{t("create")}</Link></p>
     </AuthCard>
   );

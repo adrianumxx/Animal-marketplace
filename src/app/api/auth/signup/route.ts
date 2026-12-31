@@ -1,9 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile, VetProfile, ShelterProfile } from "@/lib/models";
+import { sendAccountLink } from "@/lib/account-links";
+import { mailReady } from "@/lib/mail";
 import { signToken, SESSION_COOKIE } from "@/lib/jwt";
 
 function slugify(value: string) {
@@ -17,6 +19,7 @@ const signupSchema = z.object({
   role: z.enum(["buyer", "seller", "vet", "shelter"]).optional().default("buyer"),
   business_name: z.string().trim().max(160).optional().default(""),
   country: z.string().trim().min(2).max(3).optional().default("BE"),
+  locale: z.enum(["en", "fr", "nl"]).optional().default("en"),
 });
 
 export async function POST(req: NextRequest) {
@@ -26,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = await parseJson(req, signupSchema);
     if (parsed instanceof NextResponse) return parsed;
-    const { email, password, full_name, role, business_name, country } = parsed;
+    const { email, password, full_name, role, business_name, country, locale } = parsed;
 
     await connectDB();
 
@@ -36,7 +39,7 @@ export async function POST(req: NextRequest) {
     // `role` from the form is the signup INTENT; map it to the capability model.
     const capabilities = role === "seller" ? ["seller"] : role === "vet" ? ["vet"] : role === "shelter" ? ["shelter"] : [];
     const password_hash = await bcrypt.hash(password, 10);
-    const user = await User.create({ email, password_hash, full_name: full_name || null, role: "user", capabilities });
+    const user = await User.create({ email, password_hash, full_name: full_name || null, role: "user", capabilities, email_verified: false, locale });
     const userId = String(user._id);
 
     let sellerId: string | null = null;
@@ -77,6 +80,10 @@ export async function POST(req: NextRequest) {
         adoption_enabled: true,
         donation_enabled: true,
       });
+    }
+
+    if (mailReady()) {
+      after(() => sendAccountLink("verify", { id: userId, email }, locale).catch((error: unknown) => console.error("verification email failed", error)));
     }
 
     const token = signToken({ userId, email, role: "user" });

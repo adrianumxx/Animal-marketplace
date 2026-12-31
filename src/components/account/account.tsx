@@ -6,6 +6,8 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { AnimalsTab, InquiriesTab, SearchesTab } from "@/components/account/account-lists";
+import { AccountData, ConfirmEmail } from "@/components/account/account-safety";
+import { DealsLink } from "@/components/deals/deals-link";
 import { PreferencesForm } from "@/components/account/preferences-form";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { LoadState } from "@/components/ui/load-state";
@@ -16,17 +18,19 @@ const TABS = [["favorites", "tabFavorites"], ["recent", "tabRecent"], ["searches
 
 async function loadAccount() {
   const user = await api.auth.me();
-  const [favorites, inquiries, recent, searches, preferences] = await Promise.all([
-    api.favorites.list(), api.inquiries.mine(), api.memory.recentlyViewed(), api.savedSearches.list(), api.memory.getPreferences(),
+  const [favorites, inquiries, recent, searches, preferences, deals] = await Promise.all([
+    api.favorites.list(), api.inquiries.mine(), api.memory.recentlyViewed(), api.savedSearches.list(), api.memory.getPreferences(), api.deals.list(),
   ]);
   return {
     user, favorites: favorites.favorites, inquiries: inquiries.inquiries, recent: recent.recently_viewed,
-    searches: searches.saved_searches, preferences: preferences.preferences,
+    searches: searches.saved_searches, preferences: preferences.preferences, deals,
   };
 }
 
 export function Account() {
   const t = useTranslations("account");
+  const tr = useTranslations("reviews");
+  const locale = useLocale();
   const photoLabel = useTranslations("dash")("photo");
   const { data, failed, reload, setData } = useLoad(loadAccount);
   if (!data) return <LoadState failed={failed} onRetry={reload} />;
@@ -55,6 +59,8 @@ export function Account() {
       <h1 className="text-2xl font-bold text-[var(--t-text)]">{user.full_name || user.email}</h1>
       <p className="text-[var(--t-text-secondary)] mb-6">{user.email}</p>
       <ImageUploader variant="avatar" label={photoLabel} value={user.avatar_url} onChange={(avatar_url) => change(() => api.auth.updateProfile({ avatar_url }), { user: { ...user, avatar_url } })} />
+      {user.email_verified === false && <ConfirmEmail email={user.email} />}
+      <div className="mt-6 flex flex-wrap gap-2"><DealsLink deals={data.deals} /><Link href={`/${locale}/reviews`} className="btn-secondary text-sm inline-flex">{tr("title")}</Link></div>
       <Roles user={user} onChanged={reload} />
       <Tabs.Root defaultValue="favorites">
         <Tabs.List className="flex gap-1 overflow-x-auto border-b border-[var(--t-border)] mb-6">
@@ -62,6 +68,7 @@ export function Account() {
         </Tabs.List>
         {TABS.map(([id]) => <Tabs.Content key={id} value={id}>{content[id]}</Tabs.Content>)}
       </Tabs.Root>
+      <AccountData />
     </div>
   );
 }

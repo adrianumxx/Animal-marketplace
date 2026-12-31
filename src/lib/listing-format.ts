@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAllowedImageUrl } from "@/lib/listing-rules";
+import { safeDealMode } from "@/lib/payments";
 
 export const MAX_LISTING_IMAGES = 12;
 export const listingImageSchema = z.object({
@@ -22,6 +23,9 @@ function localized(value: unknown, fallback: string) {
 export function verifiedDocuments(value: unknown) {
   return Array.isArray(value) ? value.filter((doc) => doc?.verified === true) : [];
 }
+
+/** The guarantee needs the payment on hold, so it is never promised while Safe Deal is off. */
+export const offersGuarantee = (row: JsonRecord) => Boolean(row.health_guarantee) && safeDealMode() !== "off";
 
 /** Chip numbers can be copied into fake adverts, so only the owner receives them. */
 export function formatListing(row: JsonRecord, { forOwner = false } = {}) {
@@ -48,13 +52,14 @@ export function formatListing(row: JsonRecord, { forOwner = false } = {}) {
     age_weeks: row.age_weeks ?? null,
     color: row.color ?? null,
     microchipped: Boolean(row.microchip_number),
-    ...(forOwner ? { microchip_number: row.microchip_number ?? null } : {}),
+    ...(forOwner ? { microchip_number: row.microchip_number ?? null, featured_until: row.featured_until ?? null } : {}),
     vaccinated: Boolean(row.vaccinated),
     dewormed: Boolean(row.dewormed),
     vet_checked: Boolean(row.vet_checked),
     pedigree: Boolean(row.pedigree),
     pedigree_organization: row.pedigree_organization ?? null,
     ready_date: row.ready_date ?? null,
+    health_guarantee: offersGuarantee(row),
     location_city: row.location_city ?? null,
     location_country: row.location_country,
     is_featured: Boolean(row.is_featured),

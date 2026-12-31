@@ -13,6 +13,8 @@ export interface AuthUser {
   role: string;
   capabilities: Capability[];
   account_status: string;
+  /** Only false when the person signed up and never opened the link. */
+  email_verified: boolean;
 }
 
 export type JwtPayload = AuthUser; // back-compat alias
@@ -33,9 +35,9 @@ export async function getAuthUser(req?: NextRequest): Promise<AuthUser | null> {
 
   await connectDB();
   const u = await User.findById(payload.userId)
-    .select("email role capabilities account_status")
-    .lean<{ _id: unknown; email: string; role: string; capabilities?: Capability[]; account_status?: string }>();
-  if (!u) return null;
+    .select("email role capabilities account_status session_version email_verified")
+    .lean<{ _id: unknown; email: string; role: string; capabilities?: Capability[]; account_status?: string; session_version?: number; email_verified?: boolean }>();
+  if (!u || (payload.sv ?? 0) !== (u.session_version ?? 0)) return null;
   if (u.account_status === "banned" || u.account_status === "suspended") return null;
 
   return {
@@ -44,6 +46,7 @@ export async function getAuthUser(req?: NextRequest): Promise<AuthUser | null> {
     role: u.role,
     capabilities: u.capabilities ?? [],
     account_status: u.account_status ?? "active",
+    email_verified: u.email_verified !== false,
   };
 }
 
@@ -100,7 +103,6 @@ export async function getPermissionContext(req?: NextRequest): Promise<Permissio
     sellerVerified: seller?.verification_status === "verified",
     shelterVerified: shelter?.verification_status === "verified",
     vetVerified: vet?.verification_status === "verified",
-    hasCompletedTransaction: false, // Safe Deal sprint will wire this
   };
 }
 

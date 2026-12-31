@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { api, isSignedOut, type ConversationHead, type ConversationSummary, type ThreadMessage } from "@/lib/api-client";
 import { currentLoginPath } from "@/lib/return-to";
 
@@ -42,5 +43,15 @@ export function useInbox(locale: string, activeId: string | null) {
     setThreads((all) => ({ ...all, [activeId]: { ...all[activeId], messages: [...all[activeId].messages, message] } }));
   };
 
-  return { conversations, thread: activeId ? threads[activeId] ?? null : null, error, reload: load, send };
+  const confirmVisit = async () => {
+    if (!activeId) return;
+    try {
+      await api.conversations.confirmVisit(activeId);
+    } catch (cause) {
+      toast.error((cause as Error).message);
+    }
+    await load();
+  };
+
+  return { conversations, thread: activeId ? threads[activeId] ?? null : null, error, reload: load, send, confirmVisit };
 }

@@ -24,12 +24,7 @@ test("registered user: buyer/donor floor, no selling", () => {
   assert.equal(can(u, "donate"), true);
   assert.equal(can(u, "apply_to_adopt"), true);
   assert.equal(can(u, "create_sale_listing"), false);
-  assert.equal(can(u, "leave_review"), false); // no transaction yet
   assert.equal(can(u, "access_admin"), false);
-});
-
-test("review unlocks only with completed transaction", () => {
-  assert.equal(can(ctx({ hasCompletedTransaction: true }), "leave_review"), true);
 });
 
 test("seller verified tier 0", () => {
@@ -87,9 +82,4 @@ test("admin can do everything", () => {
   assert.equal(can(a, "manage_roles"), true);
   assert.equal(can(a, "create_sale_listing"), true);
   assert.equal(can(a, "advanced_analytics"), true);
-});
-
-test("an admin cannot review a seller without a completed purchase", () => {
-  assert.equal(can(ctx({ role: "admin" }), "leave_review"), false);
-  assert.equal(can(ctx({ role: "admin", hasCompletedTransaction: true }), "leave_review"), true);
 });

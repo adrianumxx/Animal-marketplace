@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MapPin, PawPrint, Star } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { FavoriteButton } from "@/components/ui/favorite-button";
+import { GUARANTEE_DAYS } from "@/lib/deal-rules";
 import { formatAge, formatPrice } from "@/lib/utils";
 
 type Localized = Record<string, string>;
@@ -17,6 +18,7 @@ export interface ListingCardData {
   location_city?: string | null;
   location_country?: string;
   pedigree?: boolean;
+  health_guarantee?: boolean;
   is_featured?: boolean;
   images?: { url: string }[];
   breed?: { name?: Localized } | null;
@@ -25,6 +27,7 @@ export interface ListingCardData {
 
 export function ListingCard({ listing, eager = false }: { listing: ListingCardData; eager?: boolean }) {
   const t = useTranslations("card");
+  const tg = useTranslations("guarantee");
   const locale = useLocale();
   const text = (value?: Localized) => value?.[locale] || value?.en || "";
   const name = text(listing.breed?.name) || text(listing.title);
@@ -49,6 +52,7 @@ export function ListingCard({ listing, eager = false }: { listing: ListingCardDa
         )}
         <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
           {listing.seller?.verification_status === "verified" && <span className="badge badge-on-photo">{t("verified")}</span>}
+          {listing.health_guarantee && <span className="badge badge-on-photo">{tg("name", { days: GUARANTEE_DAYS })}</span>}
           {listing.is_featured && <span className="badge badge-on-photo">{t("featured")}</span>}
           {listing.pedigree && <span className="badge badge-on-photo">{t("pedigree")}</span>}
         </div>

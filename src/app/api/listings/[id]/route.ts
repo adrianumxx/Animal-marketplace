@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
+import { CONFIRM_EMAIL, mailReady } from "@/lib/mail";
+import { APPROVAL_NEEDED, isAdBlocked } from "@/lib/selling";
 import { connectDB } from "@/lib/mongodb";
-import { Inquiry, Listing, RecentlyViewed } from "@/lib/models";
+import { Deal, Inquiry, Listing, RecentlyViewed } from "@/lib/models";
 import { mergeLocalized, nextListingStatus } from "@/lib/listing-rules";
 import { formatListing, LISTING_POPULATE, listingImageSchema, MAX_LISTING_IMAGES } from "@/lib/listing-format";
 
@@ -25,6 +27,7 @@ const listingUpdateSchema = z.object({
   pedigree: z.boolean().optional(),
   pedigree_organization: z.string().trim().max(120).optional().nullable(),
   ready_date: z.string().trim().max(40).optional().nullable(),
+  health_guarantee: z.boolean().optional(),
   location_city: z.string().trim().max(120).optional().nullable(),
   location_country: z.string().trim().min(2).max(3).optional(),
   breed_id: z.string().regex(/^[a-f0-9]{24}$/i).optional().nullable(),
@@ -71,6 +74,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
+const RESERVED = "This animal is reserved. Finish or refund the reservation first.";
+const isReserved = (id: string) => Deal.exists({ listing_id: id, reserving: true });
+
 type OwnedDoc = { seller_id?: unknown; shelter_id?: unknown };
 function ownerUserIdOf(doc: OwnedDoc): string {
   const owner = (doc.seller_id ?? doc.shelter_id) as { user_id?: unknown } | null;
@@ -107,11 +113,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const direct = ["price", "price_negotiable", "gender", "age_weeks", "color", "microchip_number", "passport_number", "vaccinated", "dewormed", "vet_checked", "pedigree", "pedigree_organization", "ready_date", "location_city", "location_country", "breed_id", "images"];
     for (const key of direct) if (key in body) updates[key] = body[key];
 
+    if (owned.listing_type === "sale" && "health_guarantee" in body) updates.health_guarantee = body.health_guarantee;
+
     const title = mergeLocalized(owned.title, body, "title");
     if (title) updates.title = title;
     const description = mergeLocalized(owned.description, body, "description");
     if (description) updates.description = description;
     const status = nextListingStatus(owned.status, body.status as string | undefined, Object.keys(updates));
+    if (body.status && status !== owned.status && (await isReserved(id))) return NextResponse.json({ error: RESERVED }, { status: 409 });
+    if (["pending_review", "active"].includes(status)) {
+      if (status !== owned.status && !user.email_verified && mailReady()) return NextResponse.json({ error: CONFIRM_EMAIL }, { status: 403 });
+      const country = String(updates.location_country ?? owned.location_country);
+      if (await isAdBlocked({ sellerId: owned.seller_id, speciesId: owned.species_id, country })) return NextResponse.json({ error: APPROVAL_NEEDED }, { status: 403 });
+    }
     if (status !== owned.status) updates.status = status;
 
     if (Object.keys(updates).length === 0) return NextResponse.json({ error: "No valid fields" }, { status: 400 });
@@ -136,6 +150,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const owned = await assertOwner(id, user.userId);
     if (!owned) return NextResponse.json({ error: "Not found or forbidden" }, { status: 403 });
 
+    if (await isReserved(id)) return NextResponse.json({ error: RESERVED }, { status: 409 });
     // The listing is what ties its conversations to the owner, so hand them over before it goes.
     await Inquiry.updateMany({ listing_id: id }, { $set: { seller_id: owned.seller_id ?? null, shelter_id: owned.shelter_id ?? null } });
     await Listing.deleteOne({ _id: id });

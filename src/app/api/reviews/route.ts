@@ -1,83 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
-import { requirePermission } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
+import { CONFIRM_EMAIL } from "@/lib/mail";
 import { connectDB } from "@/lib/mongodb";
-import { Review, SellerProfile } from "@/lib/models";
+import { TARGET_KEYS, type ReviewTarget } from "@/lib/review-rules";
+import { createReview, ReviewError, reviewsFor } from "@/lib/reviews";
 
+const profileId = z.string().regex(/^[a-f0-9]{24}$/i);
 const reviewSchema = z.object({
-  seller_id: z.string().regex(/^[a-f0-9]{24}$/i),
+  seller_id: profileId.optional(), shelter_id: profileId.optional(), vet_id: profileId.optional(), client_id: profileId.optional(),
   rating: z.coerce.number().int().min(1).max(5),
   title: z.string().trim().max(120).optional().default(""),
   body: z.string().trim().max(3000).optional().default(""),
-});
+}).refine((value) => TARGET_KEYS.filter((key) => value[key]).length === 1, "Choose one person to review");
 
 export async function POST(req: NextRequest) {
   try {
     const limited = rateLimit(req, "reviews:create", { limit: 6, windowMs: 60_000 });
     if (limited) return limited;
-
-    let user;
-    try {
-      user = await requirePermission("leave_review", req);
-    } catch (e) {
-      if (e instanceof Error && e.message === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      if (e instanceof Error && e.message === "Forbidden") {
-        return NextResponse.json({ error: "Reviews are open only after a completed purchase" }, { status: 403 });
-      }
-      throw e;
-    }
-
+    const user = await requireAuth(req);
     const parsed = await parseJson(req, reviewSchema);
     if (parsed instanceof NextResponse) return parsed;
-    const { seller_id, rating, title, body: reviewBody } = parsed;
 
     await connectDB();
-    const seller = await SellerProfile.findById(seller_id).select("user_id").lean<{ user_id: unknown }>();
-    if (!seller) return NextResponse.json({ error: "Seller not found" }, { status: 404 });
-    if (String(seller.user_id) === user.userId) {
-      return NextResponse.json({ error: "You cannot review your own profile" }, { status: 403 });
-    }
-    const existing = await Review.findOne({ reviewer_id: user.userId, seller_id }).lean();
-    if (existing) return NextResponse.json({ error: "You already reviewed this seller" }, { status: 409 });
-
-    const review = await Review.create({
-      reviewer_id: user.userId,
-      seller_id,
-      rating,
-      title: title || null,
-      body: reviewBody || null,
-    });
-    const ratings = await Review.find({ seller_id }).select("rating").lean<{ rating: number }[]>();
-    const average = ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length;
-    await SellerProfile.updateOne(
-      { _id: seller_id },
-      { $set: { rating: Math.round(average * 100) / 100, review_count: ratings.length } }
-    );
-    return NextResponse.json({ review }, { status: 201 });
-  } catch (err) {
-    console.error(err);
+    if (!user.email_verified) return NextResponse.json({ error: CONFIRM_EMAIL }, { status: 403 });
+    const target = Object.fromEntries(TARGET_KEYS.filter((key) => parsed[key]).map((key) => [key, parsed[key]])) as ReviewTarget;
+    const status = await createReview(user, target, parsed);
+    return NextResponse.json({ status }, { status: 201 });
+  } catch (error) {
+    if (error instanceof ReviewError) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof Error && error.message === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    console.error(error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
+/** Public reviews of a business. Reviews about clients are never public. */
 export async function GET(req: NextRequest) {
   try {
-    const seller_id = req.nextUrl.searchParams.get("seller_id");
-    if (!seller_id || !/^[a-f0-9]{24}$/i.test(seller_id)) return NextResponse.json({ error: "seller_id required" }, { status: 400 });
-
+    const key = (["seller_id", "shelter_id", "vet_id"] as const).find((name) => req.nextUrl.searchParams.has(name));
+    const id = key && req.nextUrl.searchParams.get(key);
+    if (!key || !id || !profileId.safeParse(id).success) return NextResponse.json({ error: "seller_id, shelter_id or vet_id required" }, { status: 400 });
     await connectDB();
-    const rows = await Review.find({ seller_id })
-      .sort({ created_at: -1 })
-      .populate({ path: "reviewer_id", select: "full_name" })
-      .lean();
-    const reviews = rows.map((r) => {
-      const reviewer = (r.reviewer_id as Record<string, unknown>) ?? {};
-      return { ...r, id: String((r as Record<string, unknown>)._id), reviewer_name: (reviewer.full_name as string) ?? "Buyer" };
-    });
-    return NextResponse.json({ reviews });
-  } catch (err) {
-    console.error(err);
+    return NextResponse.json({ reviews: await reviewsFor({ [key]: id }) });
+  } catch (error) {
+    console.error(error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

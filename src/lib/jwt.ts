@@ -8,6 +8,8 @@ export interface SessionPayload {
   userId: string;
   email: string;
   role: string;
+  /** Session version: older tokens stop working when the account raises it. */
+  sv?: number;
 }
 
 /** No fallback: a secret published in the source would let anyone forge an admin session. */

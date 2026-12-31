@@ -1,3 +1,5 @@
+import { DEAL_STATUSES, REMEDIES } from "@/lib/deal-rules";
+import { REVIEW_STATUSES, TARGET_KEYS } from "@/lib/review-rules";
 import mongoose, { Schema, model, models, Types } from "mongoose";
 
 /* ── Shared ────────────────────────────────────────────────── */
@@ -14,7 +16,18 @@ const userSchema = new Schema(
     role: { type: String, enum: ["buyer", "seller", "vet", "admin", "user"], default: "buyer" },
     capabilities: { type: [String], enum: ["seller", "shelter", "vet"], default: [] },
     account_status: { type: String, enum: ["active", "suspended", "banned"], default: "active" },
+    // Missing on accounts created before email checks existed: those are not asked again.
+    email_verified: { type: Boolean },
+    // Raised to sign out every device.
+    session_version: { type: Number, default: 0 },
+    reset_hash: { type: String, select: false },
+    reset_expires: { type: Date, select: false },
+    verify_hash: { type: String, select: false },
+    verify_expires: { type: Date, select: false },
     locale: { type: String, enum: ["en", "fr", "nl"], default: "en" },
+    // Reviews left by sellers, shelters and vets.
+    client_rating: { type: Number, default: 0 },
+    client_review_count: { type: Number, default: 0 },
     preferences: {
       species: { type: [String], default: [] },
       breeds: { type: [String], default: [] },
@@ -103,6 +116,7 @@ const vetProfileSchema = new Schema(
     location_city: { type: String, default: null },
     location_country: { type: String, default: "BE" },
     license_number: { type: String, default: null },
+    subscription_until: { type: Date, default: null },
     specializations: { type: [String], default: [] },
     services: { type: [String], default: [] },
     opening_hours: { type: Schema.Types.Mixed, default: {} },
@@ -166,12 +180,15 @@ const listingSchema = new Schema(
     pedigree: { type: Boolean, default: false },
     pedigree_organization: { type: String, default: null },
     ready_date: { type: Date, default: null },
+    // The seller chooses to offer it. It only works through a Safe Deal.
+    health_guarantee: { type: Boolean, default: false },
     location_city: { type: String, default: null },
     location_country: { type: String, default: "BE" },
     status: { type: String, enum: ["draft", "pending_review", "active", "sold", "expired", "archived"], default: "draft" },
     listing_type: { type: String, enum: ["sale", "adoption"], default: "sale" },
     owner_capability: { type: String, enum: ["seller", "shelter"], default: "seller" },
     is_featured: { type: Boolean, default: false },
+    featured_until: { type: Date, default: null },
     view_count: { type: Number, default: 0 },
     inquiry_count: { type: Number, default: 0 },
     images: { type: [Schema.Types.Mixed], default: [] },
@@ -201,6 +218,8 @@ const inquirySchema = new Schema(
     buyer_phone: { type: String, default: null },
     message: { type: String, required: true },
     status: { type: String, enum: ["new", "read", "replied", "closed"], default: "new" },
+    // Set by a clinic when the client came to the visit.
+    visit_at: { type: Date, default: null },
   },
   { timestamps: { createdAt: "created_at", updatedAt: false } }
 );
@@ -212,7 +231,12 @@ const reviewSchema = new Schema(
   {
     reviewer_id: { type: Types.ObjectId, ref: "User", required: true },
     seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
     vet_id: { type: Types.ObjectId, ref: "VetProfile", default: null },
+    client_id: { type: Types.ObjectId, ref: "User", default: null },
+    status: { type: String, enum: REVIEW_STATUSES, default: "published" },
+    // True when a purchase, adoption or visit on PawTrust proves the contact.
+    verified: { type: Boolean },
     rating: { type: Number, required: true, min: 1, max: 5 },
     title: { type: String, default: null },
     body: { type: String, default: null },
@@ -279,6 +303,11 @@ const buyerNoteSchema = new Schema(
 );
 buyerNoteSchema.index({ author_id: 1, buyer_email: 1 });
 
+// One review per person and target, even with two simultaneous clicks.
+TARGET_KEYS.forEach((key) => reviewSchema.index(
+  { reviewer_id: 1, [key]: 1 }, { name: `one_review_${key}`, unique: true, partialFilterExpression: { [key]: { $type: "objectId" } } }
+));
+
 /* ── Message (conversation thread on an inquiry) ───────────── */
 const messageSchema = new Schema(
   {
@@ -321,7 +350,56 @@ const donationSchema = new Schema(
 );
 donationSchema.index({ shelter_id: 1, created_at: -1 });
 
+const dealSchema = new Schema(
+  {
+    listing_id: { type: Types.ObjectId, ref: "Listing", required: true },
+    buyer_id: { type: Types.ObjectId, ref: "User", required: true },
+    owner_user_id: { type: Types.ObjectId, ref: "User", required: true },
+    seller_id: { type: Types.ObjectId, ref: "SellerProfile", default: null },
+    shelter_id: { type: Types.ObjectId, ref: "ShelterProfile", default: null },
+    kind: { type: String, enum: ["sale", "adoption"], required: true },
+    // Copied from the listing, so later edits never change what was agreed.
+    title: localized,
+    image: { type: String, default: null },
+    price: { type: Number, required: true },       // cents
+    deposit: { type: Number, required: true },     // cents, paid online by the buyer
+    commission: { type: Number, required: true },  // cents, kept by PawTrust
+    payout: { type: Number, required: true },      // cents, sent to the owner
+    payment_mode: { type: String, enum: ["test"], required: true },
+    status: { type: String, enum: DEAL_STATUSES, default: "requested" },
+    open: { type: Boolean, default: true },
+    reserving: { type: Boolean, default: false },
+    hold_until: { type: Date, default: null },
+    guarantee: { type: Boolean, default: false },
+    guarantee_until: { type: Date, default: null },
+    remedy: { type: String, enum: [...REMEDIES, null], default: null },
+    respond_by: { type: Date, default: null },
+    handover_code: { type: String, default: null, select: false },
+    code_attempts: { type: Number, default: 0 },
+    problem: { type: String, default: null },
+    owner_reply: { type: String, default: null },
+    events: { type: [Schema.Types.Mixed], default: [] },
+  },
+  { timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
+);
+// The database, not the code, guarantees one reservation per animal and one open request per buyer.
+dealSchema.index({ listing_id: 1 }, { name: "one_reservation", unique: true, partialFilterExpression: { reserving: true } });
+dealSchema.index({ listing_id: 1, buyer_id: 1 }, { name: "one_request", unique: true, partialFilterExpression: { open: true } });
+dealSchema.index({ buyer_id: 1, created_at: -1 });
+dealSchema.index({ owner_user_id: 1, created_at: -1 });
+
 /* ── Exports (guarded for Next.js hot reload) ──────────────── */
+const purchaseSchema = new Schema(
+  {
+    user_id: { type: Types.ObjectId, ref: "User", required: true, index: true },
+    kind: { type: String, enum: ["feature", "vet_subscription"], required: true },
+    amount: { type: Number, required: true }, // cents
+    listing_id: { type: Types.ObjectId, ref: "Listing", default: null },
+    payment_mode: { type: String, enum: ["test"], required: true },
+  },
+  { timestamps: { createdAt: "created_at", updatedAt: false } }
+);
+
 export const User = models.User || model("User", userSchema);
 export const Species = models.Species || model("Species", speciesSchema);
 export const Breed = models.Breed || model("Breed", breedSchema);
@@ -339,5 +417,7 @@ export const BuyerNote = models.BuyerNote || model("BuyerNote", buyerNoteSchema)
 export const Notification = models.Notification || model("Notification", notificationSchema);
 export const Message = models.Message || model("Message", messageSchema);
 export const Donation = models.Donation || model("Donation", donationSchema);
+export const Deal = models.Deal || model("Deal", dealSchema);
 
 export type { mongoose };
+export const Purchase = models.Purchase || model("Purchase", purchaseSchema);

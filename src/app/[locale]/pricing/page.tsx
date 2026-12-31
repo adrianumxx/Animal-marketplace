@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Check } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import { sellerPlan, tierLabel } from "@/lib/plans";
+import { ADOPTION_FEE, COMMISSION_RATE } from "@/lib/deal-rules";
+import { chargesMode } from "@/lib/payments";
+import { FEATURE_OFFERS, VET_SUBSCRIPTION, VET_TRIAL_DAYS } from "@/lib/promotion-rules";
 import { formatPrice } from "@/lib/utils";
 
 type Props = { params: Promise<{ locale: string }> };
-const PAID_TIERS = [1, 2];
-const CENTS = 100;
+const PERCENT = 100;
+const DAYS_PER_MONTH = 30;
+const GROUPS = [
+  { key: "seller", href: "become-a-seller" }, { key: "shelter", href: "register?role=shelter" },
+  { key: "vet", href: "register?role=vet" }, { key: "buyer", href: "search" },
+] as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale: (await params).locale, namespace: "pricing" });
@@ -18,29 +23,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PricingPage({ params }: Props) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "pricing" });
+  const values = {
+    commission: Math.round(COMMISSION_RATE * PERCENT), adoption: formatPrice(ADOPTION_FEE, locale), feature: formatPrice(FEATURE_OFFERS[0].price, locale),
+    days: FEATURE_OFFERS[0].days, vet: formatPrice(VET_SUBSCRIPTION.price, locale), months: Math.round(VET_TRIAL_DAYS / DAYS_PER_MONTH),
+  };
   return (
     <div className="min-h-screen bg-[var(--t-bg)]">
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
-      <div className="max-w-[1100px] mx-auto px-4 sm:px-10 py-12 grid lg:grid-cols-[1.2fr_1fr] gap-10">
-        <section className="rounded-2xl border border-[var(--color-accent)] bg-[var(--t-surface)] p-6 sm:p-8">
-          <p className="text-sm font-semibold text-[var(--t-teal-text)]">{t("now")}</p>
-          <h2 className="text-2xl font-bold text-[var(--t-text)] mt-1">{t("freeName")}</h2>
-          <p className="text-5xl font-bold text-[var(--t-text)] tabular-nums my-5">{formatPrice(0, locale)}</p>
-          <ul className="space-y-3 mb-8">{(["f1", "f2", "f3"] as const).map((key) => <li key={key} className="flex gap-3 text-[var(--t-text-secondary)]"><Check size={18} aria-hidden className="shrink-0 mt-0.5 text-[var(--t-teal-text)]" /> {t(key)}</li>)}</ul>
-          <Link href={`/${locale}/become-a-seller`} className="btn-primary inline-flex">{t("cta")}</Link>
-        </section>
-        <section>
-          <h2 className="font-bold text-[var(--t-text)]">{t("later")}</h2>
-          <p className="text-[var(--t-text-secondary)] mt-2 mb-5">{t("laterText")}</p>
-          <ul className="divide-y divide-[var(--t-border)] border-y border-[var(--t-border)]">
-            {PAID_TIERS.map((tier) => (
-              <li key={tier} className="py-4 flex items-center justify-between gap-4">
-                <div><h3 className="font-bold text-[var(--t-text)]">{tierLabel("seller", tier)}</h3><p className="text-sm text-[var(--t-text-secondary)]">{t("boosts", { count: sellerPlan(tier).boosts })}</p></div>
-                <p className="text-right text-sm text-[var(--t-text-muted)]">{t("planned")}<span className="block font-bold text-[var(--t-text)] tabular-nums">{formatPrice(sellerPlan(tier).monthly * CENTS, locale)}</span></p>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="max-w-[1100px] mx-auto px-4 sm:px-10 py-12">
+        {chargesMode() === "off" && <p className="mb-8 rounded-xl border border-[var(--t-gold-text)] p-4 text-[var(--t-text)]">{t("notYet")}</p>}
+        <dl className="divide-y divide-[var(--t-border-hover)] border-y border-[var(--t-border-hover)]">
+          {GROUPS.map(({ key, href }) => (
+            <div key={key} className="grid gap-x-10 gap-y-3 py-8 md:grid-cols-[1fr_1.4fr]">
+              <dt>
+                <span className="block text-lg text-[var(--t-text-secondary)]">{t(`${key}.who`)}</span>
+                <span className="mt-1 block text-3xl font-bold text-balance text-[var(--t-text)]">{t(`${key}.price`, values)}</span>
+              </dt>
+              <dd className="text-[var(--t-text-secondary)]">
+                <p className="max-w-prose text-pretty">{t(`${key}.text`, values)}</p>
+                <Link href={`/${locale}/${href}`} className="mt-4 inline-flex min-h-11 items-center font-semibold text-[var(--t-accent-text)] hover:underline">{t(`${key}.cta`)}</Link>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </div>
   );

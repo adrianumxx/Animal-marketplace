@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson } from "@/lib/api-guard";
 import { requireAdmin } from "@/lib/auth";
-import { getModerationQueue, moderate, MODERATION_TARGETS } from "@/lib/moderation";
+import { getModerationQueue, moderate, ModerationError, MODERATION_TARGETS } from "@/lib/moderation";
 import { connectDB } from "@/lib/mongodb";
 
 const patchSchema = z.object({
@@ -13,6 +13,7 @@ const patchSchema = z.object({
 });
 
 function authError(error: unknown) {
+  if (error instanceof ModerationError) return NextResponse.json({ error: error.message }, { status: 409 });
   const message = error instanceof Error ? error.message : "";
   if (message === "Unauthorized") return NextResponse.json({ error: message }, { status: 401 });
   if (message === "Forbidden") return NextResponse.json({ error: message }, { status: 403 });

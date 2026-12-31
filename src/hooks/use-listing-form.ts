@@ -16,6 +16,7 @@ const initialValues = (listing?: Listing) => ({
   title: listing?.title.en ?? "", description: listing?.description.en ?? "",
   location_city: listing?.location_city ?? "", location_country: listing?.location_country ?? "BE",
   vaccinated: listing?.vaccinated ?? false, dewormed: listing?.dewormed ?? false, vet_checked: listing?.vet_checked ?? false, pedigree: listing?.pedigree ?? false,
+  health_guarantee: listing?.health_guarantee ?? false,
   microchip_number: listing?.microchip_number ?? "", ready_date: listing?.ready_date?.slice(0, 10) ?? "",
 });
 export type ListingValues = ReturnType<typeof initialValues>;
@@ -28,7 +29,7 @@ const readAsDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 });
 
 function toPayload(values: ListingValues, images: string[], kind: ListingKind, listing?: Listing) {
-  const { title, description, price, age_weeks, species_id, ...rest } = values;
+  const { title, description, price, age_weeks, species_id, health_guarantee, ...rest } = values;
   // One language is typed, so an edit must not leave the old text in the other two.
   const text = listing
     ? { title_en: title, title_fr: title, title_nl: title, description_en: description, description_fr: description, description_nl: description }
@@ -36,7 +37,7 @@ function toPayload(values: ListingValues, images: string[], kind: ListingKind, l
   return {
     ...rest, ...text,
     ...(listing ? {} : { species_id, listing_type: kind }),
-    ...(kind === "sale" ? { price: Math.round(Number(price) * CENTS) } : {}),
+    ...(kind === "sale" ? { price: Math.round(Number(price) * CENTS), health_guarantee } : {}),
     age_weeks: age_weeks ? Number(age_weeks) : null, breed_id: values.breed_id || null, gender: values.gender || null,
     images: images.map((url, index) => ({ url, is_primary: index === 0 })),
   };
@@ -51,9 +52,12 @@ export function useListingForm(kind: ListingKind, listing: Listing | undefined, 
   const [breeds, setBreeds] = useState<NamedOption[]>([]);
   const [busy, setBusy] = useState<"" | "photos" | "saving">("");
   const [error, setError] = useState("");
+  const [canGuarantee, setCanGuarantee] = useState(false);
   const set = <K extends keyof ListingValues>(key: K, value: ListingValues[K]) => setValues((all) => ({ ...all, [key]: value }));
 
   useEffect(() => { api.catalog.species().then((r) => setSpecies(r.species)).catch((e: Error) => setError(e.message)); }, []);
+  // Without Safe Deal there is no payment to hold, so the choice is not shown.
+  useEffect(() => { if (kind === "sale") api.promotions.offers().then((r) => setCanGuarantee(r.enabled)).catch((e: Error) => setError(e.message)); }, [kind]);
   useEffect(() => {
     if (!values.species_id) return;
     let current = true;
@@ -100,5 +104,5 @@ export function useListingForm(kind: ListingKind, listing: Listing | undefined, 
     }
   };
 
-  return { values, set, images, setImages, addPhotos, documents, setDocuments, species, breeds, busy, error, save };
+  return { values, set, images, setImages, addPhotos, documents, setDocuments, species, breeds, busy, error, canGuarantee, save };
 }

@@ -1,3 +1,7 @@
+import type { PublicReview } from "@/components/ui/review-list";
+import type { DealAction, DealKind, DealStatus, Remedy } from "@/lib/deal-rules";
+import type { ReviewStatus, ReviewTarget } from "@/lib/review-rules";
+
 // Lightweight API client. The session cookie is primary; the Bearer token is kept as a transition fallback.
 const BASE = "/api";
 
@@ -27,6 +31,19 @@ async function readBody<T>(res: Response): Promise<T> {
   return data as T;
 }
 
+export interface DealEntry {
+  id: string; listing_id: string; kind: DealKind; title: Record<string, string>; image: string | null;
+  status: DealStatus; viewer: "buyer" | "owner"; counterpart: string; price: number; deposit: number; commission?: number; payout?: number;
+  hold_until: string | null; respond_by: string | null; code?: string | null; problem: string | null; owner_reply: string | null; created_at: string; actions: DealAction[];
+  guarantee: boolean; guarantee_until: string | null; remedy: Remedy | null;
+  review_target: ReviewTarget | null; client_rating?: { rating: number; count: number };
+}
+export interface DealsData { enabled: boolean; buying: DealEntry[]; selling: DealEntry[] }
+
+export interface OffersData {
+  enabled: boolean; features: { days: number; price: number }[]; vet: { days: number; price: number; until: string | null } | null;
+}
+
 export interface NamedOption { id: string; name_en: string; name_fr: string; name_nl: string }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -49,6 +66,10 @@ export const api = {
     me:     () => request<AppUser>("/auth/me"),
     updateProfile: (body: { full_name?: string; avatar_url?: string }) => request<{ success: boolean }>("/auth/me", { method: "PATCH", body: JSON.stringify(body) }),
     logout: () => request<{ success: boolean }>("/auth/logout", { method: "POST" }),
+    forgot: (email: string, locale: string) => request<{ success: boolean }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email, locale }) }),
+    reset:  (token: string, password: string) => request<{ success: boolean }>("/auth/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
+    verify: (token: string) => request<{ success: boolean }>("/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) }),
+    sendVerification: (locale: string) => request<{ success: boolean }>("/auth/verify-email", { method: "PUT", body: JSON.stringify({ locale }) }),
   },
   favorites: {
     list:   () => request<{ favorites: FavoriteEntry[] }>("/favorites"),
@@ -72,6 +93,15 @@ export const api = {
     create: (body: { name: string; params: Record<string, string>; alert?: boolean }) => request<{ saved_search: SavedSearchEntry }>("/saved-searches", { method: "POST", body: JSON.stringify(body) }),
     remove: (id: string) => request<{ success: boolean }>(`/saved-searches?id=${id}`, { method: "DELETE" }),
   },
+  deals: {
+    list:   () => request<DealsData>("/deals"),
+    create: (listing_id: string) => request<{ id: string }>("/deals", { method: "POST", body: JSON.stringify({ listing_id }) }),
+    act:    (id: string, action: DealAction, note?: string, remedy?: Remedy) => request<{ status: DealStatus }>(`/deals/${id}`, { method: "POST", body: JSON.stringify({ action, note, remedy }) }),
+  },
+  promotions: {
+    offers: () => request<OffersData>("/promotions"),
+    buy: (body: { kind: "vet" } | { kind: "feature"; listing_id: string; days: number }) => request<{ until: string }>("/promotions", { method: "POST", body: JSON.stringify(body) }),
+  },
   stats: {
     get: () => request<{ listings: number; breeders: number; shelters: number; vets: number }>("/stats"),
   },
@@ -91,6 +121,7 @@ export const api = {
     },
   },
   account: {
+    remove: (password: string) => request<{ success: boolean }>("/account/delete", { method: "POST", body: JSON.stringify({ password }) }),
     become: (body: { capability: "seller" | "shelter" | "vet"; breeder?: boolean; business_name?: string; country?: string }) =>
       request<{ success: boolean; capability: string; user: { id: string; role: string; capabilities: string[] } }>("/account/become", { method: "POST", body: JSON.stringify(body) }),
     upgrade: (tier: number) =>
@@ -112,6 +143,7 @@ export const api = {
   conversations: {
     list:   () => request<{ conversations: ConversationSummary[] }>("/conversations"),
     thread: (id: string) => request<{ conversation: ConversationHead; messages: ThreadMessage[] }>(`/conversations/${id}`),
+    confirmVisit: (id: string) => request<{ success: boolean }>(`/conversations/${id}/visit`, { method: "POST" }),
     send:   (id: string, body: string) => request<{ message: ThreadMessage }>(`/conversations/${id}`, { method: "POST", body: JSON.stringify({ body }) }),
   },
   notifications: {
@@ -138,8 +170,8 @@ export const api = {
     dashboard: (id: string) => request<DashboardData>(`/sellers/${id}/dashboard`),
   },
   reviews: {
-    list:   (seller_id: string) => request<{ reviews: Review[] }>(`/reviews?seller_id=${seller_id}`),
-    create: (body: object)      => request<{ review: Review }>("/reviews", { method: "POST", body: JSON.stringify(body) }),
+    mine:   () => request<{ to_write: { target: ReviewTarget; name: string; title: string }[]; received: PublicReview[] }>("/reviews/mine"),
+    create: (body: ReviewTarget & { rating: number; body: string }) => request<{ status: ReviewStatus }>("/reviews", { method: "POST", body: JSON.stringify(body) }),
   },
   documents: {
     upload: (body: object) => request<{ document: Document }>("/documents/upload", { method: "POST", body: JSON.stringify(body) }),
@@ -155,6 +187,7 @@ export interface AppUser {
   capabilities?: string[];
   effective_role?: string;
   seller_tier?: number;
+  email_verified?: boolean;
   avatar_url?: string | null;
   seller_id?: string | null;
 }
@@ -235,6 +268,9 @@ export interface ConversationHead {
   listing_id: string | null;
   listing_title: string;
   counterpart: string;
+  /** Only in chats with a clinic. */
+  visit: "confirmable" | "confirmed" | null;
+  client_rating?: { rating: number; count: number };
 }
 export interface ThreadMessage {
   id: string;
@@ -282,10 +318,12 @@ export interface Listing {
   pedigree: boolean;
   pedigree_organization: string | null;
   ready_date: string | null;
+  health_guarantee: boolean;
   location_city: string | null;
   location_country: string;
   status: string;
   is_featured: boolean;
+  featured_until?: string | null;
   view_count: number;
   inquiry_count: number;
   images: { url: string; is_primary?: boolean }[];
@@ -325,16 +363,6 @@ export interface DashboardData {
   stats: { total_listings: number; active_listings: number; total_views: number; total_inquiries: number };
   recent_listings: Listing[];
   recent_messages: { id: string; body: string; sender_name: string; sender_email: string; listing_title: string; created_at: string }[];
-}
-
-export interface Review {
-  id: string;
-  reviewer_name: string;
-  seller_id: string;
-  rating: number;
-  title: string | null;
-  body: string | null;
-  created_at: string;
 }
 
 export interface Document {
