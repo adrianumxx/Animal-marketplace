@@ -50,11 +50,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Document exceeds 8MB limit" }, { status: 400 });
     }
 
-    let fileUrl: string | null = null;
-    if (hasCloudinary()) {
-      const result = await uploadBuffer(bytes, { folder: "pawtrust/documents", resourceType: "auto" });
-      fileUrl = result.url;
+    // Never record a document whose file was not stored: an admin could approve something nobody can open.
+    if (!hasCloudinary()) {
+      return NextResponse.json({ error: "Document storage is not configured" }, { status: 503 });
     }
+    const { url: fileUrl } = await uploadBuffer(bytes, { folder: "pawtrust/documents", resourceType: "auto" });
 
     const created = await ListingDocument.create({
       seller_id: seller._id,

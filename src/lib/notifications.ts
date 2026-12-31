@@ -1,4 +1,6 @@
+import { matchesSavedSearch } from "@/lib/listing-rules";
 import { connectDB } from "@/lib/mongodb";
+import { toApiParams } from "@/lib/search-params";
 import { Notification, SavedSearch, Listing } from "@/lib/models";
 
 interface NotifyInput {
@@ -28,24 +30,35 @@ export async function createNotification(input: NotifyInput) {
 
 /**
  * Fire saved-search alerts when a listing becomes active.
- * Matches on species slug + price range (the params the search bar produces).
+ * Uses the same filters as the search page.
  */
 export async function notifyMatchingSavedSearches(listingId: string) {
   await connectDB();
-  const listing = await Listing.findById(listingId).populate({ path: "species_id", select: "slug" }).lean<{
-    _id: unknown; price?: number; listing_type?: string; species_id?: { slug?: string };
-  }>();
+  const listing = await Listing.findById(listingId).populate([
+    { path: "species_id", select: "slug" },
+    { path: "breed_id", select: "name" },
+    { path: "seller_id", select: "verification_status" },
+    { path: "shelter_id", select: "verification_status" },
+  ]).lean<Record<string, unknown>>();
   if (!listing) return;
 
-  const speciesSlug = listing.species_id?.slug ?? "";
-  const price = Number(listing.price ?? 0);
+  const text = (value: unknown) => Object.values((value ?? {}) as Record<string, string>).join(" ");
+  const owner = (listing.seller_id ?? listing.shelter_id) as { verification_status?: string } | null;
+  const candidate = {
+    speciesSlug: (listing.species_id as { slug?: string } | null)?.slug ?? "",
+    priceCents: Number(listing.price ?? 0),
+    type: String(listing.listing_type ?? "sale"),
+    city: String(listing.location_city ?? ""),
+    country: String(listing.location_country ?? ""),
+    ageWeeks: typeof listing.age_weeks === "number" ? listing.age_weeks : null,
+    pedigree: Boolean(listing.pedigree),
+    verified: owner?.verification_status === "verified",
+    text: [text(listing.title), text(listing.description), text((listing.breed_id as { name?: unknown } | null)?.name)].join(" "),
+  };
 
   const searches = await SavedSearch.find({ alert: true }).lean();
   for (const s of searches) {
-    const p = (s.params ?? {}) as Record<string, string>;
-    if (p.species && p.species !== speciesSlug) continue;
-    if (p.min_price && price < Number(p.min_price)) continue;
-    if (p.max_price && price > Number(p.max_price)) continue;
+    if (!matchesSavedSearch(toApiParams((s.params ?? {}) as Record<string, string>), candidate)) continue;
     await createNotification({
       userId: String(s.user_id),
       type: "saved_search",

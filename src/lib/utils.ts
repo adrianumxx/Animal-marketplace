@@ -11,7 +11,7 @@ export function formatPrice(cents: number, locale: string = "en"): string {
   const amount = cents / 100;
   return new Intl.NumberFormat(
     locale === "nl" ? "nl-BE" : locale === "fr" ? "fr-BE" : "en-BE",
-    { style: "currency", currency: "EUR", minimumFractionDigits: 0 }
+    { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 === 0 ? 0 : 2 }
   ).format(amount);
 }
 

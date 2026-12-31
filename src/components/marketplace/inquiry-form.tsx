@@ -1,158 +1,66 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Send, CheckCircle2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { CheckCircle2, Loader2, Send } from "lucide-react";
+import { api } from "@/lib/api-client";
 
-const schema = z.object({
-  buyer_name: z.string().min(2, "Name must be at least 2 characters"),
-  buyer_email: z.string().email("Invalid email address"),
-  buyer_phone: z.string().optional(),
-  message: z.string().min(10, "Message must be at least 10 characters"),
-});
+const MIN_MESSAGE_LENGTH = 10;
 
-type InquiryFormData = z.infer<typeof schema>;
+/** Only for signed-in people: name and email come from the account, so they are not asked again. */
+export function InquiryForm({ listingId }: { listingId: string }) {
+  const t = useTranslations("inbox");
+  const tl = useTranslations("listing");
+  const locale = useLocale();
+  const [message, setMessage] = useState("");
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
-interface InquiryFormProps {
-  listingId: string;
-  locale?: string;
-  labels?: {
-    title?: string;
-    name?: string;
-    email?: string;
-    phone?: string;
-    message?: string;
-    placeholder?: string;
-    submit?: string;
-    success?: string;
-    disclaimer?: string;
-  };
-}
-
-export function InquiryForm({ listingId, labels = {} }: InquiryFormProps) {
-  const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useForm<InquiryFormData>({
-    resolver: zodResolver(schema),
-  });
-
-  const onSubmit = async (data: InquiryFormData) => {
-    setLoading(true);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (message.trim().length < MIN_MESSAGE_LENGTH) return setError(t("tooShort"));
+    setBusy(true);
+    setError("");
     try {
-      const res = await fetch("/api/inquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, listing_id: listingId }),
-      });
-      if (res.ok) { setSubmitted(true); reset(); }
-    } catch { /* noop */ } finally { setLoading(false); }
+      const { id } = await api.inquiries.create({ listing_id: listingId, message: message.trim(), buyer_phone: phone.trim() || undefined });
+      setConversationId(id);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (submitted) {
+  if (conversationId) {
     return (
-      <div className="flex flex-col items-center justify-center py-8 text-center">
-        <div className="w-14 h-14 rounded-full bg-[var(--t-surface)] flex items-center justify-center mb-4">
-          <CheckCircle2 className="text-[var(--color-accent)]" size={28} />
-        </div>
-        <h3 className="text-base font-bold text-[var(--t-text)] mb-1">
-          {labels.success || "Inquiry sent!"}
-        </h3>
-        <p className="text-sm text-[var(--t-text-muted)]">The breeder will get back to you soon.</p>
-        <button
-          onClick={() => setSubmitted(false)}
-          className="mt-4 text-sm text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] font-semibold"
-        >
-          Send another inquiry
-        </button>
+      <div role="status" className="text-center py-4">
+        <CheckCircle2 className="mx-auto mb-3 text-[var(--t-teal-text)]" size={32} aria-hidden />
+        <p className="font-bold text-[var(--t-text)] mb-4">{t("inquirySent")}</p>
+        <Link href={`/${locale}/messages?c=${conversationId}`} className="btn-primary inline-flex">{t("openConversation")}</Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <div>
-        <label className="block text-xs font-semibold text-[var(--t-text)] mb-1">
-          {labels.name || "Your name"} <span className="text-[var(--color-accent)]">*</span>
-        </label>
-        <input
-          {...register("buyer_name")}
-          className={cn(
-            "w-full px-3 py-2.5 rounded-xl border text-sm text-[var(--t-text)] placeholder:text-[var(--t-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[rgba(255,90,95,.2)] focus:border-[var(--color-accent)] transition-colors",
-            errors.buyer_name ? "border-red-300 bg-red-50" : "border-[var(--t-border)] bg-white"
-          )}
-          placeholder="Jane Doe"
-        />
-        {errors.buyer_name && <p className="mt-1 text-xs text-red-500">{errors.buyer_name.message}</p>}
+        <label htmlFor="inquiry-message" className="block text-sm font-semibold text-[var(--t-text)] mb-1.5">{tl("inquiryMessage")}</label>
+        <textarea id="inquiry-message" rows={5} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)}
+          placeholder={tl("inquiryPlaceholder")} aria-invalid={Boolean(error)} aria-describedby={error ? "inquiry-error" : undefined}
+          className="input-dark !h-auto py-3 w-full resize-none" />
       </div>
-
       <div>
-        <label className="block text-xs font-semibold text-[var(--t-text)] mb-1">
-          {labels.email || "Email address"} <span className="text-[var(--color-accent)]">*</span>
-        </label>
-        <input
-          {...register("buyer_email")}
-          type="email"
-          className={cn(
-            "w-full px-3 py-2.5 rounded-xl border text-sm text-[var(--t-text)] placeholder:text-[var(--t-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[rgba(255,90,95,.2)] focus:border-[var(--color-accent)] transition-colors",
-            errors.buyer_email ? "border-red-300 bg-red-50" : "border-[var(--t-border)] bg-white"
-          )}
-          placeholder="jane@example.com"
-        />
-        {errors.buyer_email && <p className="mt-1 text-xs text-red-500">{errors.buyer_email.message}</p>}
+        <label htmlFor="inquiry-phone" className="block text-sm font-semibold text-[var(--t-text)] mb-1.5">{tl("inquiryPhone")}</label>
+        <input id="inquiry-phone" type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} className="input-dark w-full" />
       </div>
-
-      <div>
-        <label className="block text-xs font-semibold text-[var(--t-text)] mb-1">
-          {labels.phone || "Phone number"}
-        </label>
-        <input
-          {...register("buyer_phone")}
-          type="tel"
-          className="w-full px-3 py-2.5 rounded-xl border border-[var(--t-border)] bg-white text-sm text-[var(--t-text)] placeholder:text-[var(--t-text-secondary)] focus:outline-none focus:ring-2 focus:ring-[rgba(255,90,95,.2)] focus:border-[var(--color-accent)] transition-colors"
-          placeholder="+32 xxx xx xx xx"
-        />
-      </div>
-
-      <div>
-        <label className="block text-xs font-semibold text-[var(--t-text)] mb-1">
-          {labels.message || "Your message"} <span className="text-[var(--color-accent)]">*</span>
-        </label>
-        <textarea
-          {...register("message")}
-          rows={4}
-          className={cn(
-            "w-full px-3 py-2.5 rounded-xl border text-sm text-[var(--t-text)] placeholder:text-[var(--t-text-secondary)] resize-none focus:outline-none focus:ring-2 focus:ring-[rgba(255,90,95,.2)] focus:border-[var(--color-accent)] transition-colors",
-            errors.message ? "border-red-300 bg-red-50" : "border-[var(--t-border)] bg-white"
-          )}
-          placeholder={labels.placeholder || "Hi, I'm interested in this listing…"}
-        />
-        {errors.message && <p className="mt-1 text-xs text-red-500">{errors.message.message}</p>}
-      </div>
-
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full flex items-center justify-center gap-2 bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:opacity-60 text-white font-semibold py-3.5 px-4 rounded-xl transition-colors text-sm shadow-sm"
-      >
-        {loading
-          ? <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-          : <Send size={15} />
-        }
-        {labels.submit || "Send inquiry"}
+      {error && <p id="inquiry-error" role="alert" className="text-sm text-[var(--t-accent-text)]">{error}</p>}
+      <button type="submit" disabled={busy} className="btn-primary w-full inline-flex items-center justify-center gap-2 disabled:opacity-60">
+        {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={15} aria-hidden />}
+        {busy ? t("sending") : tl("inquirySubmit")}
       </button>
-
-      {labels.disclaimer && (
-        <p className="text-xs text-[var(--t-text-muted)] text-center">{labels.disclaimer}</p>
-      )}
     </form>
   );
 }

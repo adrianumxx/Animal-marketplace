@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { User, Species, Listing, Favorite, RecentlyViewed } from "@/lib/models";
-import { formatListing } from "../route";
-
-const POPULATE = [{ path: "species_id" }, { path: "breed_id" }, { path: "seller_id" }];
+import { formatListing, LISTING_POPULATE } from "@/lib/listing-format";
 
 export async function GET(req: NextRequest) {
   try {
@@ -38,7 +36,7 @@ export async function GET(req: NextRequest) {
     }
     if (budgetMax) filter.price = { $lte: budgetMax };
 
-    const rows = await Listing.find(filter).sort({ is_featured: -1, created_at: -1 }).limit(8).populate(POPULATE).lean();
+    const rows = await Listing.find(filter).sort({ is_featured: -1, created_at: -1 }).limit(8).populate(LISTING_POPULATE).lean();
     return NextResponse.json({ listings: rows.map((r) => formatListing(r as Record<string, unknown>)), personalized: Boolean(user) });
   } catch (err) {
     console.error(err);

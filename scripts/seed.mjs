@@ -13,6 +13,15 @@ const env = Object.fromEntries(
 const URI = env.MONGODB_URI;
 if (!URI || URI.includes("<")) { console.error("MONGODB_URI missing in .env.local"); process.exit(1); }
 
+// This script deletes every record first, so it only runs on this computer unless explicitly allowed.
+const isLocal = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(URI);
+if (!isLocal && process.env.SEED_ALLOW_WIPE !== "pawtrust") {
+  console.error("Refusing to wipe a remote database. Set SEED_ALLOW_WIPE=pawtrust only for a disposable database.");
+  process.exit(1);
+}
+const SEED_PASSWORD = process.env.SEED_PASSWORD;
+if (!SEED_PASSWORD || SEED_PASSWORD.length < 12) { console.error("Set SEED_PASSWORD (at least 12 characters)"); process.exit(1); }
+
 const opts = { strict: false, timestamps: { createdAt: "created_at", updatedAt: false } };
 const M = (n) => mongoose.model(n, new mongoose.Schema({}, opts), undefined);
 const User = M("User"), Species = M("Species"), Breed = M("Breed");
@@ -39,7 +48,7 @@ async function run() {
 
   /* ── Users (role: user|admin) + capabilities ── */
   const U = (email, name, role, capabilities, locale = "en") =>
-    ({ _id: oid(), email, password_hash: hash(role === "admin" ? "Admin123!" : "Pawtrust123!"), full_name: name, role, capabilities, account_status: "active", locale });
+    ({ _id: oid(), email, password_hash: hash(SEED_PASSWORD), full_name: name, role, capabilities, account_status: "active", locale });
 
   const admin   = U("admin@pawtrust.eu",        "PawTrust Admin",  "admin", []);
   const member  = U("member@pawtrust.eu",       "Sophie Member",   "user",  []);
@@ -185,7 +194,7 @@ async function run() {
   const tierOf = (u) => ({ [spPriv.user_id]: 0, [spFree.user_id]: 0, [spPro.user_id]: 1, [spElite.user_id]: 2 }[u._id] ?? 0);
   const breederOf = (u) => [spFree.user_id, spPro.user_id, spElite.user_id].some((id) => String(id) === String(u._id));
   for (const u of users) console.log(`  ${u.email.padEnd(28)} → ${effectiveRole(u, tierOf(u), breederOf(u))}`);
-  console.log("\nPasswords:  admin → Admin123!   |   everyone else → Pawtrust123!");
+  console.log("\nPassword for every account: the SEED_PASSWORD you set.");
   console.log(`Seeded: ${users.length} users · 4 seller · 2 shelter · 2 vet · 6 species · 8 breeds · ${sale.length} sale + ${adopt.length} adoption listings`);
   await mongoose.disconnect();
   process.exit(0);

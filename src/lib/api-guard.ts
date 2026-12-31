@@ -48,8 +48,10 @@ export async function parseJson<T extends z.ZodType>(
     return schema.parse(json);
   } catch (error) {
     if (error instanceof ZodError) {
+      const [issue] = error.issues;
+      const field = issue?.path.join(".").replaceAll("_", " ");
       return NextResponse.json(
-        { error: "Invalid request body", issues: z.treeifyError(error) },
+        { error: issue ? `${field ? `${field}: ` : ""}${issue.message}` : "Invalid request body", issues: z.treeifyError(error) },
         { status: 400 }
       );
     }

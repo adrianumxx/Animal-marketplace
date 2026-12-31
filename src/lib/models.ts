@@ -67,7 +67,7 @@ const sellerProfileSchema = new Schema(
     tier: { type: Number, enum: [0, 1, 2], default: 0 },
     has_breeder_profile: { type: Boolean, default: false },
     species_specializations: { type: [String], default: [] },
-    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "verified" },
+    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "pending" },
     verification_notes: { type: String, default: null },
     verified_at: { type: Date, default: null },
     subscription_status: { type: String, enum: ["inactive", "active", "cancelled"], default: "inactive" },
@@ -86,6 +86,7 @@ const sellerProfileSchema = new Schema(
     rating: { type: Number, default: 0 },
     review_count: { type: Number, default: 0 },
     cover_url: { type: String, default: null },
+    avatar_url: { type: String, default: null },
     social_links: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: { createdAt: "created_at", updatedAt: false } }
@@ -96,6 +97,7 @@ const vetProfileSchema = new Schema(
   {
     user_id: { type: Types.ObjectId, ref: "User", required: true, unique: true },
     business_name: { type: String, required: true },
+    clinic_name: { type: String, default: null },
     slug: { type: String, required: true, unique: true },
     bio: localized,
     location_city: { type: String, default: null },
@@ -104,7 +106,7 @@ const vetProfileSchema = new Schema(
     specializations: { type: [String], default: [] },
     services: { type: [String], default: [] },
     opening_hours: { type: Schema.Types.Mixed, default: {} },
-    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "verified" },
+    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "pending" },
     accepts_new_patients: { type: Boolean, default: true },
     telemedicine: { type: Boolean, default: false },
     languages: { type: [String], default: [] },
@@ -129,7 +131,7 @@ const shelterProfileSchema = new Schema(
     location_city: { type: String, default: null },
     location_country: { type: String, default: "BE" },
     registration_number: { type: String, default: null },
-    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "verified" },
+    verification_status: { type: String, enum: ["unverified", "pending", "verified", "rejected"], default: "pending" },
     adoption_enabled: { type: Boolean, default: true },
     donation_enabled: { type: Boolean, default: true },
     optional_tip_enabled: { type: Boolean, default: true },
@@ -180,6 +182,11 @@ const listingSchema = new Schema(
   { timestamps: { createdAt: "created_at", updatedAt: false } }
 );
 
+listingSchema.index({ status: 1, listing_type: 1, created_at: -1 });
+listingSchema.index({ status: 1, species_id: 1, price: 1 });
+listingSchema.index({ seller_id: 1 });
+listingSchema.index({ shelter_id: 1 });
+
 /* ── Inquiry / Review / Favorite ───────────────────────────── */
 const inquirySchema = new Schema(
   {
@@ -197,6 +204,9 @@ const inquirySchema = new Schema(
   },
   { timestamps: { createdAt: "created_at", updatedAt: false } }
 );
+
+inquirySchema.index({ listing_id: 1, created_at: -1 });
+inquirySchema.index({ buyer_user_id: 1, created_at: -1 });
 
 const reviewSchema = new Schema(
   {

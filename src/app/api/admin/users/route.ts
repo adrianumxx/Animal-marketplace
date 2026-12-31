@@ -4,6 +4,7 @@ import { parseJson } from "@/lib/api-guard";
 import { requireAdmin } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile } from "@/lib/models";
+import { escapeRegex } from "@/lib/listing-rules";
 import { isValidCapabilities } from "@/lib/roles";
 import type { Capability } from "@/lib/plans";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     await requireAdmin(req);
     await connectDB();
     const q = req.nextUrl.searchParams.get("search")?.trim();
-    const filter = q ? { email: new RegExp(q, "i") } : {};
+    const filter = q ? { email: new RegExp(escapeRegex(q), "i") } : {};
     const rows = await User.find(filter)
       .select("email full_name role capabilities account_status created_at")
       .sort({ created_at: -1 })
@@ -45,7 +46,7 @@ export async function PATCH(req: NextRequest) {
     if (capabilities && !isValidCapabilities(capabilities as Capability[])) {
       return NextResponse.json({ error: "Invalid capability combination" }, { status: 400 });
     }
-    if (id === admin.userId && (role === "user" || account_status === "banned")) {
+    if (id === admin.userId && (role === "user" || account_status === "banned" || account_status === "suspended")) {
       return NextResponse.json({ error: "Admins cannot demote or ban themselves" }, { status: 400 });
     }
 

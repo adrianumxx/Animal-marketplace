@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
+import { isAllowedImageUrl } from "@/lib/listing-rules";
 import { connectDB } from "@/lib/mongodb";
 import { User, SellerProfile } from "@/lib/models";
 import { effectiveRole } from "@/lib/roles";
@@ -11,7 +12,7 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const set: Record<string, unknown> = {};
   if (typeof body.full_name === "string") set.full_name = body.full_name.slice(0, 120);
-  if (typeof body.avatar_url === "string") set.avatar_url = body.avatar_url.slice(0, 400);
+  if (typeof body.avatar_url === "string" && (body.avatar_url === "" || isAllowedImageUrl(body.avatar_url))) set.avatar_url = body.avatar_url.slice(0, 400);
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   await connectDB();
   await User.updateOne({ _id: payload.userId }, { $set: set });

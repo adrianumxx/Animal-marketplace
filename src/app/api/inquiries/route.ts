@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser, requireAuth } from "@/lib/auth";
+import { PUBLIC_LISTING_SUMMARY } from "@/lib/listing-format";
 import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, User } from "@/lib/models";
 import { createNotification } from "@/lib/notifications";
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const rows = await Inquiry.find({ buyer_user_id: user.userId })
       .sort({ created_at: -1 })
-      .populate({ path: "listing_id", populate: [{ path: "breed_id" }, { path: "seller_id" }] })
+      .populate({ path: "listing_id", select: PUBLIC_LISTING_SUMMARY, populate: [{ path: "breed_id" }, { path: "seller_id", select: "business_name slug" }] })
       .lean();
     return NextResponse.json({ inquiries: rows });
   } catch (err) {
@@ -34,6 +35,27 @@ const inquirySchema = z.object({
   message: z.string().trim().min(2).max(4000),
 });
 
+interface Recipient { userId: string; label: string }
+interface RecipientIds { listing_id?: string; seller_id?: string; shelter_id?: string; vet_id?: string }
+
+/** Find who receives the message; null when the listing is not active or the profile does not exist. */
+async function resolveRecipient(ids: RecipientIds): Promise<Recipient | null> {
+  let { seller_id, shelter_id } = ids as { seller_id?: unknown; shelter_id?: unknown };
+  let label = "your profile";
+  if (ids.listing_id) {
+    const listing = await Listing.findOne({ _id: ids.listing_id, status: "active" })
+      .select("seller_id shelter_id title")
+      .lean<{ seller_id?: unknown; shelter_id?: unknown; title?: { en?: string } }>();
+    if (!listing) return null;
+    seller_id = listing.seller_id;
+    shelter_id = listing.shelter_id;
+    label = listing.title?.en || "your listing";
+  }
+  const Model = seller_id ? SellerProfile : shelter_id ? ShelterProfile : VetProfile;
+  const profile = await Model.findById(seller_id || shelter_id || ids.vet_id).select("user_id").lean<{ user_id?: unknown }>();
+  return profile?.user_id ? { userId: String(profile.user_id), label } : null;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const limited = rateLimit(request, "inquiries:create", { limit: 8, windowMs: 60_000 });
@@ -49,6 +71,12 @@ export async function POST(request: NextRequest) {
 
     const user = await getAuthUser(request);
     await connectDB();
+
+    const target = await resolveRecipient(parsed);
+    if (!target) return NextResponse.json({ error: "This listing or profile is no longer available" }, { status: 404 });
+    if (user && target.userId === user.userId) {
+      return NextResponse.json({ error: "You cannot message yourself" }, { status: 400 });
+    }
 
     // Resolve buyer identity: prefer the form, else the logged-in user. Profile-level messages require login.
     let buyer_name = parsed.buyer_name;
@@ -76,32 +104,18 @@ export async function POST(request: NextRequest) {
 
     if (listing_id) await Listing.updateOne({ _id: listing_id }, { $inc: { inquiry_count: 1 } });
 
-    // Resolve the recipient user to notify.
+    // The message is already stored: a failed notification must not make the buyer send it twice.
     try {
-      let ownerUserId: string | null = null;
-      let label = "your profile";
-      if (listing_id) {
-        const listing = await Listing.findById(listing_id).select("seller_id shelter_id title").lean<{ seller_id?: unknown; shelter_id?: unknown; title?: { en?: string } }>();
-        label = listing?.title?.en ?? "your listing";
-        const ownerId = listing?.seller_id ?? listing?.shelter_id;
-        const Model = listing?.seller_id ? SellerProfile : ShelterProfile;
-        if (ownerId) { const p = await Model.findById(ownerId).select("user_id").lean<{ user_id?: unknown }>(); ownerUserId = p?.user_id ? String(p.user_id) : null; }
-      } else {
-        const Model = seller_id ? SellerProfile : shelter_id ? ShelterProfile : VetProfile;
-        const pid = seller_id || shelter_id || vet_id;
-        const p = await Model.findById(pid).select("user_id").lean<{ user_id?: unknown }>();
-        ownerUserId = p?.user_id ? String(p.user_id) : null;
-      }
-      if (ownerUserId) {
-        await createNotification({
-          userId: ownerUserId,
-          type: "inquiry",
-          title: "New message",
-          body: `${buyer_name} sent you a message about ${label}.`,
-          link: `/messages`,
-        });
-      }
-    } catch { /* non-blocking */ }
+      await createNotification({
+        userId: target.userId,
+        type: "inquiry",
+        title: "New message",
+        body: `${buyer_name} sent you a message about ${target.label}.`,
+        link: `/messages?c=${String(inquiry._id)}`,
+      });
+    } catch (error) {
+      console.error("Inquiry notification failed:", error);
+    }
 
     return NextResponse.json({ success: true, id: String(inquiry._id) }, { status: 201 });
   } catch (error) {

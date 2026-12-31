@@ -51,8 +51,7 @@ export async function POST(req: NextRequest) {
         location_country: country,
         tier: 0,
         has_breeder_profile: true,
-        verification_status: "verified",
-        verified_at: new Date(),
+        verification_status: "pending",
       });
       sellerId = String(seller._id);
     }
@@ -64,7 +63,7 @@ export async function POST(req: NextRequest) {
         clinic_name: name,
         slug,
         location_country: country,
-        verification_status: "verified",
+        verification_status: "pending",
       });
     }
 
@@ -74,7 +73,7 @@ export async function POST(req: NextRequest) {
         organization_name: name,
         slug,
         location_country: country,
-        verification_status: "verified",
+        verification_status: "pending",
         adoption_enabled: true,
         donation_enabled: true,
       });

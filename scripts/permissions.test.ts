@@ -88,3 +88,8 @@ test("admin can do everything", () => {
   assert.equal(can(a, "create_sale_listing"), true);
   assert.equal(can(a, "advanced_analytics"), true);
 });
+
+test("an admin cannot review a seller without a completed purchase", () => {
+  assert.equal(can(ctx({ role: "admin" }), "leave_review"), false);
+  assert.equal(can(ctx({ role: "admin", hasCompletedTransaction: true }), "leave_review"), true);
+});

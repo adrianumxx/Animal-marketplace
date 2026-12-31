@@ -24,7 +24,7 @@ export function ShareButton({ title }: { title?: string }) {
   };
 
   return (
-    <button onClick={share} className="flex items-center gap-1.5 px-3 py-2 rounded-xl glass text-sm font-semibold text-[var(--t-text)] hover:bg-white/[0.10] transition-colors">
+    <button onClick={share} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--t-border-hover)] min-h-10 text-sm font-semibold text-[var(--t-text)] hover:bg-[var(--t-fill-strong)] transition-colors">
       {copied ? <Check size={14} /> : <Share2 size={14} />}
       {copied ? "Copied" : "Share"}
     </button>

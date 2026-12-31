@@ -1,60 +1,47 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { api, isSignedOut, type AppUser } from "@/lib/api-client";
 import { Navbar } from "./navbar";
-import { api, type AppUser } from "@/lib/api-client";
 
-interface AuthNavbarProps {
-  locale: string;
-  t: {
-    browse: string;
-    breeders: string;
-    shelters: string;
-    vets: string;
-    pricing: string;
-    login: string;
-    register: string;
-    dashboard: string;
-    logout: string;
-  };
+function forgetSession() {
+  localStorage.removeItem("pt_token");
+  localStorage.removeItem("pt_user");
 }
 
-export function AuthNavbar({ locale, t }: AuthNavbarProps) {
-  const [user, setUser] = useState<AppUser | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = localStorage.getItem("pt_user");
-    if (!stored) return null;
-    try {
-      return JSON.parse(stored);
-    } catch {
-      return null;
-    }
-  });
+export function AuthNavbar({ locale }: { locale: string }) {
+  const [user, setUser] = useState<AppUser | null>(null);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // Refresh from the server so role and capabilities stay current.
+    if (!localStorage.getItem("pt_token")) return;
     api.auth.me()
       .then((me) => {
         setUser(me);
         localStorage.setItem("pt_user", JSON.stringify(me));
       })
-      .catch(() => {
+      .catch((error) => {
+        if (!isSignedOut(error)) return; // a network fault is not a logout
+        forgetSession();
         setUser(null);
-        localStorage.removeItem("pt_user");
-        localStorage.removeItem("pt_token");
       });
   }, [pathname]);
 
-  async function logout() {
-    try { await api.auth.logout(); } catch { /* */ }
-    localStorage.removeItem("pt_token");
-    localStorage.removeItem("pt_user");
+  const logout = async () => {
+    try {
+      await api.auth.logout();
+    } catch (error) {
+      toast.error((error as Error).message); // the session cookie is still valid
+      return;
+    }
+    forgetSession();
     setUser(null);
-    router.push(`/${locale}/login`);
-  }
+    router.push(`/${locale}`);
+    router.refresh();
+  };
 
-  return <Navbar locale={locale} t={t} user={user} onLogout={logout} />;
+  return <Navbar locale={locale} user={user} onLogout={logout} />;
 }

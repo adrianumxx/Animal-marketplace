@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser, requirePermission } from "@/lib/auth";
+import { formatListing, LISTING_POPULATE, listingImageSchema, MAX_LISTING_IMAGES } from "@/lib/listing-format";
+import { escapeRegex, parsePageSize, parsePositiveInt } from "@/lib/listing-rules";
 import { connectDB } from "@/lib/mongodb";
-import { Listing, Species, SellerProfile } from "@/lib/models";
+import { Breed, Listing, Species, SellerProfile, ShelterProfile } from "@/lib/models";
 
 const listingStatusSchema = z.enum(["draft", "pending_review", "active", "sold", "expired", "archived"]);
 const oid = z.string().regex(/^[a-f0-9]{24}$/i);
 const listingCreateSchema = z.object({
+  listing_type: z.enum(["sale", "adoption"]).optional().default("sale"),
   species_id: oid,
   breed_id: oid.optional().nullable(),
   title_en: z.string().trim().min(2).max(180),
@@ -16,7 +19,7 @@ const listingCreateSchema = z.object({
   description_en: z.string().trim().max(8000).optional().default(""),
   description_fr: z.string().trim().max(8000).optional().default(""),
   description_nl: z.string().trim().max(8000).optional().default(""),
-  price: z.coerce.number().int().positive().max(100_000_000),
+  price: z.coerce.number().int().min(0).max(100_000_000).optional().default(0),
   price_negotiable: z.boolean().optional().default(false),
   gender: z.enum(["male", "female"]).optional().nullable(),
   age_weeks: z.coerce.number().int().min(0).max(2600).optional().nullable(),
@@ -32,11 +35,9 @@ const listingCreateSchema = z.object({
   location_city: z.string().trim().max(120).optional().nullable(),
   location_country: z.string().trim().min(2).max(3).optional().default("BE"),
   status: listingStatusSchema.optional().default("draft"),
-  images: z.array(z.unknown()).optional().default([]),
-  documents: z.array(z.unknown()).optional().default([]),
-});
+  images: z.array(listingImageSchema).max(MAX_LISTING_IMAGES).optional().default([]),
+}).refine((p) => p.listing_type === "adoption" || p.price > 0, { path: ["price"], message: "A sale needs a price" });
 
-const POPULATE = [{ path: "species_id" }, { path: "breed_id" }, { path: "seller_id" }];
 
 export async function GET(req: NextRequest) {
   try {
@@ -47,29 +48,34 @@ export async function GET(req: NextRequest) {
     const search = sp.get("search") ?? "";
     const species = sp.get("species") ?? "";
     const location = sp.get("location") ?? "";
-    const minPrice = parseInt(sp.get("min_price") ?? "0") || 0;
-    const maxPrice = parseInt(sp.get("max_price") ?? "0") || 0;
-    const minAge = parseInt(sp.get("min_age") ?? "0") || 0;
-    const maxAge = parseInt(sp.get("max_age") ?? "0") || 0;
+    const minPrice = parsePositiveInt(sp.get("min_price"));
+    const maxPrice = parsePositiveInt(sp.get("max_price"));
+    const minAge = parsePositiveInt(sp.get("min_age"));
+    const maxAge = parsePositiveInt(sp.get("max_age"));
     const gender = sp.get("gender") ?? "";
     const pedigree = sp.get("pedigree") === "true";
     const verified = sp.get("verified") === "true";
     const sellerId = sp.get("seller_id") ?? "";
     const type = sp.get("type") ?? "";
     const sort = sp.get("sort") ?? "newest";
-    const page = Math.max(1, parseInt(sp.get("page") ?? "1") || 1);
-    const pageSize = Math.min(50, parseInt(sp.get("page_size") ?? "20") || 20);
+    const page = parsePositiveInt(sp.get("page"), 1);
+    const pageSize = parsePageSize(sp.get("page_size"));
 
     const and: Record<string, unknown>[] = [];
     const filter: Record<string, unknown> = {};
 
-    if (sellerId && /^[a-f0-9]{24}$/i.test(sellerId)) {
+    const shelterId = sp.get("shelter_id") ?? "";
+    let forOwner = false;
+    if (/^[a-f0-9]{24}$/i.test(sellerId)) {
       const owner = await SellerProfile.findById(sellerId).select("user_id").lean<{ user_id: unknown }>();
-      if (!user || String(owner?.user_id) !== user.userId) filter.status = "active";
+      forOwner = Boolean(user && owner && String(owner.user_id) === user.userId);
       filter.seller_id = sellerId;
-    } else {
-      filter.status = "active";
+    } else if (/^[a-f0-9]{24}$/i.test(shelterId)) {
+      const owner = await ShelterProfile.findById(shelterId).select("user_id").lean<{ user_id: unknown }>();
+      forOwner = Boolean(user && owner && String(owner.user_id) === user.userId);
+      filter.shelter_id = shelterId;
     }
+    if (!forOwner) filter.status = "active";
 
     if (species) {
       const s = await Species.findOne({ slug: species }).select("_id").lean<{ _id: unknown }>();
@@ -81,11 +87,26 @@ export async function GET(req: NextRequest) {
     if (type === "sale" || type === "adoption") filter.listing_type = type;
     if (pedigree) filter.pedigree = true;
     if (verified) {
-      const ids = await SellerProfile.find({ verification_status: "verified" }).distinct("_id");
-      filter.seller_id = filter.seller_id ? filter.seller_id : { $in: ids };
+      const [sellerIds, shelterIds] = await Promise.all([
+        SellerProfile.find({ verification_status: "verified" }).distinct("_id"),
+        ShelterProfile.find({ verification_status: "verified" }).distinct("_id"),
+      ]);
+      and.push({ $or: [{ seller_id: { $in: sellerIds } }, { shelter_id: { $in: shelterIds } }] });
     }
-    if (location) and.push({ $or: [{ location_city: new RegExp(location, "i") }, { location_country: location.toUpperCase() }] });
-    if (search) and.push({ $or: [{ "title.en": new RegExp(search, "i") }, { "description.en": new RegExp(search, "i") }] });
+    if (location) and.push({ $or: [{ location_city: new RegExp(escapeRegex(location), "i") }, { location_country: location.toUpperCase() }] });
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), "i");
+      const localizedMatch = (field: string) => ["en", "fr", "nl"].map((locale) => ({ [`${field}.${locale}`]: pattern }));
+      const breedIds = await Breed.find({ $or: localizedMatch("name") }).distinct("_id");
+      and.push({
+        $or: [
+          ...localizedMatch("title"),
+          ...localizedMatch("description"),
+          { location_city: pattern },
+          { breed_id: { $in: breedIds } },
+        ],
+      });
+    }
     if (and.length) filter.$and = and;
 
     const sortObj: Record<string, 1 | -1> =
@@ -98,11 +119,11 @@ export async function GET(req: NextRequest) {
       .sort(sortObj)
       .skip((page - 1) * pageSize)
       .limit(pageSize)
-      .populate(POPULATE)
+      .populate(LISTING_POPULATE)
       .lean();
 
     return NextResponse.json({
-      listings: rows.map((r) => formatListing(r as JsonRecord)),
+      listings: rows.map((r) => formatListing(r as Record<string, unknown>, { forOwner })),
       total,
       page,
       page_size: pageSize,
@@ -119,30 +140,40 @@ export async function POST(req: NextRequest) {
     const limited = rateLimit(req, "listings:create", { limit: 30, windowMs: 60_000 });
     if (limited) return limited;
 
-    let user;
-    try {
-      user = await requirePermission("create_sale_listing", req);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : "Forbidden";
-      return NextResponse.json({ error: m }, { status: m === "Unauthorized" ? 401 : 403 });
-    }
-
-    await connectDB();
-    const seller = await SellerProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>();
-    if (!seller) return NextResponse.json({ error: "Seller profile not found" }, { status: 404 });
-
     const parsed = await parseJson(req, listingCreateSchema);
     if (parsed instanceof NextResponse) return parsed;
     const p = parsed;
+    const isAdoption = p.listing_type === "adoption";
+
+    let user;
+    try {
+      user = await requirePermission(isAdoption ? "create_adoption_listing" : "create_sale_listing", req);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      if (m === "Unauthorized") return NextResponse.json({ error: m }, { status: 401 });
+      if (m === "Forbidden") {
+        return NextResponse.json({ error: "Your profile must be verified before you can publish" }, { status: 403 });
+      }
+      throw e;
+    }
+
+    await connectDB();
+    const owner = isAdoption
+      ? await ShelterProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>()
+      : await SellerProfile.findOne({ user_id: user.userId }).select("_id").lean<{ _id: unknown }>();
+    if (!owner) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
     const safeStatus = p.status === "active" ? "pending_review" : p.status;
 
     const created = await Listing.create({
-      seller_id: seller._id,
+      seller_id: isAdoption ? null : owner._id,
+      shelter_id: isAdoption ? owner._id : null,
+      listing_type: p.listing_type,
+      owner_capability: isAdoption ? "shelter" : "seller",
       species_id: p.species_id,
       breed_id: p.breed_id || null,
       title: { en: p.title_en, fr: p.title_fr || p.title_en, nl: p.title_nl || p.title_en },
       description: { en: p.description_en, fr: p.description_fr || p.description_en, nl: p.description_nl || p.description_en },
-      price: p.price,
+      price: isAdoption ? 0 : p.price,
       price_negotiable: p.price_negotiable,
       gender: p.gender || null,
       age_weeks: p.age_weeks ?? null,
@@ -159,61 +190,12 @@ export async function POST(req: NextRequest) {
       location_country: p.location_country,
       status: safeStatus,
       images: p.images,
-      documents: p.documents,
     });
 
-    const populated = await Listing.findById(created._id).populate(POPULATE).lean();
-    return NextResponse.json({ listing: formatListing(populated as JsonRecord) }, { status: 201 });
+    const populated = await Listing.findById(created._id).populate(LISTING_POPULATE).lean();
+    return NextResponse.json({ listing: formatListing(populated as Record<string, unknown>, { forOwner: true }) }, { status: 201 });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
-}
-
-type JsonRecord = Record<string, unknown>;
-
-function localized(value: unknown, fallback: string) {
-  return (value as Record<string, string> | null | undefined) ?? { en: fallback, fr: fallback, nl: fallback };
-}
-
-export function formatListing(row: JsonRecord) {
-  const species = (row.species_id as JsonRecord) ?? {};
-  const breed = (row.breed_id as JsonRecord) ?? {};
-  const seller = (row.seller_id as JsonRecord) ?? {};
-  const speciesSlug = String(species.slug ?? "");
-
-  return {
-    ...row,
-    id: String(row._id ?? ""),
-    title: row.title ?? { en: "", fr: "", nl: "" },
-    description: row.description ?? { en: "", fr: "", nl: "" },
-    images: row.images ?? [],
-    documents: row.documents ?? [],
-    species: { id: String(species._id ?? ""), slug: species.slug, name: localized(species.name, speciesSlug) },
-    breed: breed._id
-      ? {
-          id: String(breed._id),
-          name: breed.name,
-          size: breed.size,
-          energy_level: breed.energy_level,
-          good_with_kids: breed.good_with_kids,
-          good_with_other_pets: breed.good_with_other_pets,
-        }
-      : null,
-    seller: {
-      id: String(seller._id ?? row.seller_id ?? ""),
-      business_name: seller.business_name,
-      slug: seller.slug,
-      verification_status: seller.verification_status,
-      rating: Number(seller.rating ?? 0),
-      review_count: seller.review_count ?? 0,
-      location_city: seller.location_city,
-      location_country: seller.location_country,
-      badge_level: seller.badge_level,
-      response_time_hours: seller.response_time_hours,
-      response_rate: seller.response_rate,
-      total_sales: seller.total_sales,
-      years_experience: seller.years_experience,
-    },
-  };
 }

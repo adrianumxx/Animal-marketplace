@@ -1,3 +1,4 @@
+import { verifiedDocuments } from "@/lib/listing-format";
 import { connectDB, hasMongoConfig } from "@/lib/mongodb";
 import { Listing, SellerProfile, ShelterProfile, VetProfile, Species, Breed, Review } from "@/lib/models";
 
@@ -26,9 +27,7 @@ function localized(value: unknown, fallback: string): LocalizedText {
 }
 
 function images(value: unknown) {
-  return Array.isArray(value) && value.length > 0
-    ? value
-    : [{ url: "https://images.unsplash.com/photo-1450778869180-41d0601e046e?w=900&h=700&fit=crop", is_primary: true }];
+  return Array.isArray(value) ? (value as { url: string; is_primary?: boolean }[]) : [];
 }
 
 function formatListing(row: JsonRecord) {
@@ -40,19 +39,18 @@ function formatListing(row: JsonRecord) {
     ? { _id: shelter._id, business_name: shelter.organization_name, slug: shelter.slug, verification_status: shelter.verification_status, rating: shelter.rating, review_count: shelter.review_count, location_city: shelter.location_city, location_country: shelter.location_country, badge_level: "basic" }
     : {});
   const speciesSlug = String(species.slug ?? "");
-  const breedName = localized(breed.name, "Unknown breed");
+  const breedName = localized(breed.name, "");
 
   return {
     id: String(row._id ?? ""),
-    title: localized(row.title, breedName.en),
+    title: localized(row.title, breedName.en || speciesSlug),
     description: localized(row.description, ""),
     price: Number(row.price ?? 0),
     price_negotiable: Boolean(row.price_negotiable),
-    gender: row.gender === "female" ? "female" : "male",
+    gender: row.gender === "female" || row.gender === "male" ? row.gender : null,
     age_weeks: Number(row.age_weeks ?? 0),
     color: String(row.color ?? ""),
-    microchip_number: (row.microchip_number as string | null) ?? null,
-    passport_number: (row.passport_number as string | null) ?? null,
+    microchipped: Boolean(row.microchip_number),
     vaccinated: Boolean(row.vaccinated),
     dewormed: Boolean(row.dewormed),
     vet_checked: Boolean(row.vet_checked),
@@ -68,7 +66,7 @@ function formatListing(row: JsonRecord) {
     view_count: Number(row.view_count ?? 0),
     inquiry_count: Number(row.inquiry_count ?? 0),
     images: images(row.images),
-    documents: Array.isArray(row.documents) ? row.documents : [],
+    documents: verifiedDocuments(row.documents),
     species: { id: String(species._id ?? ""), slug: speciesSlug, name: localized(species.name, speciesSlug) },
     breed: {
       id: String(breed._id ?? ""),
@@ -82,7 +80,7 @@ function formatListing(row: JsonRecord) {
     },
     seller: {
       id: String(seller._id ?? row.seller_id ?? ""),
-      business_name: String(seller.business_name ?? "Verified breeder"),
+      business_name: String(seller.business_name ?? ""),
       slug: String(seller.slug ?? ""),
       verification_status: String(seller.verification_status ?? "pending"),
       rating: Number(seller.rating ?? 0),
@@ -92,8 +90,8 @@ function formatListing(row: JsonRecord) {
       badge_level: String(seller.badge_level ?? "basic"),
       location_city: String(seller.location_city ?? row.location_city ?? ""),
       location_country: String(seller.location_country ?? row.location_country ?? ""),
-      response_rate: Number(seller.response_rate ?? 100),
-      response_time_hours: Number(seller.response_time_hours ?? 24),
+      response_rate: Number(seller.response_rate ?? 0),
+      response_time_hours: Number(seller.response_time_hours ?? 0),
       avatar_url: seller.avatar_url ?? null,
     },
   };
@@ -101,15 +99,11 @@ function formatListing(row: JsonRecord) {
 
 export type PublicListing = ReturnType<typeof formatListing>;
 
+/** The fallback covers a missing configuration (builds). A failing database must surface as an error, not as "no results". */
 async function safeQuery<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   if (!hasMongoConfig()) return fallback;
-  try {
-    await connectDB();
-    return await fn();
-  } catch (error) {
-    console.warn("Mongo public query skipped:", error);
-    return fallback;
-  }
+  await connectDB();
+  return fn();
 }
 
 const POPULATE = [
@@ -208,6 +202,11 @@ export async function getBreedSlugs(): Promise<string[]> {
   return safeQuery(async () => (await Breed.find().select("slug").lean()).map((b) => String(b.slug)), []);
 }
 
+const SITEMAP_LISTINGS = 5000;
+export async function getActiveListingIds(): Promise<string[]> {
+  return safeQuery(async () => (await Listing.find({ status: "active" }).select("_id").sort({ created_at: -1 }).limit(SITEMAP_LISTINGS).lean()).map((row) => String(row._id)), []);
+}
+
 export async function getAdoptionListings(limit = 24): Promise<PublicListing[]> {
   return safeQuery(async () => {
     const rows = await Listing.find({ status: "active", listing_type: "adoption" })
@@ -239,16 +238,14 @@ export async function getPlatformStats() {
   }, { listings: 0, breeders: 0, shelters: 0, vets: 0 });
 }
 
-export async function getSimilarListings(speciesSlug: string, excludeId: string, limit = 2): Promise<PublicListing[]> {
+export async function getSimilarListings(speciesId: string, excludeId: string, listingType: string, limit = 2): Promise<PublicListing[]> {
   return safeQuery(async () => {
-    const rows = await Listing.find({ status: "active", _id: { $ne: excludeId } })
+    const rows = await Listing.find({ status: "active", species_id: speciesId, listing_type: listingType, _id: { $ne: excludeId } })
       .sort({ is_featured: -1, created_at: -1 })
+      .limit(limit)
       .populate(POPULATE)
       .lean();
-    return rows
-      .map((r) => formatListing(r as JsonRecord))
-      .filter((l) => !speciesSlug || l.species.slug === speciesSlug)
-      .slice(0, limit);
+    return rows.map((r) => formatListing(r as JsonRecord));
   }, []);
 }
 
@@ -267,7 +264,7 @@ export async function getVerifiedSellers(limit = 24) {
       years_experience: Number(s.years_experience ?? 0),
       total_listings: Number(s.total_listings ?? 0),
       response_time_hours: Number(s.response_time_hours ?? 24),
-      specialties: ["Verified breeder"],
+      specialties: Array.isArray(s.species_specializations) ? s.species_specializations : [],
     }));
   }, []);
 }

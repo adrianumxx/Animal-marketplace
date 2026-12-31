@@ -13,7 +13,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
         <span key={i} className="flex items-center gap-1.5">
           {i > 0 && <ChevronRight size={12} className="opacity-50" />}
           {c.href && i < items.length - 1 ? (
-            <Link href={c.href} className="hover:text-[var(--color-accent)] transition-colors">{c.label}</Link>
+            <Link href={c.href} className="hover:text-[var(--t-accent-text)] transition-colors">{c.label}</Link>
           ) : (
             <span className="text-[var(--t-text-secondary)] truncate max-w-[200px]">{c.label}</span>
           )}

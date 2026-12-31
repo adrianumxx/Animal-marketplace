@@ -1,6 +1,6 @@
 import { LegalPage } from "@/components/legal/legal-page";
 
-export const metadata = { title: "GDPR · PawTrust" };
+export const metadata = { title: "GDPR" };
 
 export default async function GdprPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

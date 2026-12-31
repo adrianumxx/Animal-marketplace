@@ -40,21 +40,9 @@ export default async function LocaleLayout({
           },
         }}
       />
-      <AuthNavbar
-        locale={locale}
-        t={{
-          browse: t("nav.browse"),
-          breeders: t("nav.breeders"),
-          shelters: t("nav.shelters"),
-          vets: t("nav.vets"),
-          pricing: t("nav.pricing"),
-          login: t("nav.login"),
-          register: t("nav.register"),
-          dashboard: t("nav.dashboard"),
-          logout: t("nav.logout"),
-        }}
-      />
-      <main className="pt-16 min-h-screen">{children}</main>
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--z-modal)] btn-primary">{(await getTranslations({ locale, namespace: "menu" }))("skip")}</a>
+      <AuthNavbar locale={locale} />
+      <main id="content" className="pt-16 min-h-screen">{children}</main>
       <Footer
         locale={locale}
         t={{
@@ -75,8 +63,6 @@ export default async function LocaleLayout({
           gdpr: t("footer.gdpr"),
           cookies: t("footer.cookies"),
           rights: t("footer.rights"),
-          gdprNote: t("footer.gdprNote"),
-          euWelfare: t("footer.euWelfare"),
         }}
       />
     </NextIntlClientProvider>

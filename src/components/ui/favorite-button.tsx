@@ -1,47 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { api } from "@/lib/api-client";
+import { useFavorite } from "@/hooks/use-favorites";
+import { currentLoginPath } from "@/lib/return-to";
 
-interface FavoriteButtonProps {
-  listingId: string;
-  label?: string;
-}
+export function FavoriteButton({ listingId, name }: { listingId: string; name: string }) {
+  const t = useTranslations("card");
+  const router = useRouter();
+  const { locale } = useParams<{ locale: string }>();
+  const { favorited, toggle } = useFavorite(listingId);
 
-export function FavoriteButton({ listingId, label = "Save to favorites" }: FavoriteButtonProps) {
-  const [favorited, setFavorited] = useState(false);
-
-  const toggle = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const next = !favorited;
-    setFavorited(next);
+  const onClick = async () => {
+    if (!localStorage.getItem("pt_token")) return router.push(currentLoginPath(locale));
     try {
-      if (next) await api.favorites.add(listingId);
-      else await api.favorites.remove(listingId);
-      toast[next ? "success" : "message"](next ? "Saved to favorites" : "Removed from favorites");
-    } catch {
-      setFavorited(!next); // revert
-      toast.error("Sign in to save favorites");
+      toast.success((await toggle()) ? t("saved") : t("removed"));
+    } catch (error) {
+      toast.error((error as Error).message);
     }
   };
 
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={onClick}
       aria-pressed={favorited}
-      aria-label={label}
-      data-listing={listingId}
-      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer"
+      aria-label={t(favorited ? "remove" : "save", { name })}
+      className="absolute top-2 right-2 z-20 w-10 h-10 rounded-full bg-[var(--t-photo-badge)] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
     >
-      <Heart
-        size={14}
-        strokeWidth={2}
-        className={favorited ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : "text-white"}
-      />
+      <Heart size={16} strokeWidth={2} className={favorited ? "fill-[var(--color-accent)] text-[var(--color-accent)]" : "text-white"} />
     </button>
   );
 }

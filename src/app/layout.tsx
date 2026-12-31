@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
 import { Fraunces, Plus_Jakarta_Sans, Fira_Code } from "next/font/google";
 import "./globals.css";
 
@@ -25,19 +26,20 @@ const firaCode = Fira_Code({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: {
-    default: "PawTrust — Verified Pet Marketplace Benelux",
+    default: "PawTrust: pets from checked sellers in Benelux",
     template: "%s | PawTrust",
   },
   description:
-    "The most trusted marketplace for verified breeders in Belgium, Luxembourg, and the Netherlands. Every seller manually verified.",
+    "Find a pet from breeders and shelters in Belgium, the Netherlands and Luxembourg. Our team checks each profile.",
   keywords: ["pets", "breeder", "dogs", "cats", "Belgium", "Netherlands", "Luxembourg", "verified"],
   openGraph: { type: "website", siteName: "PawTrust" },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html suppressHydrationWarning>
+    <html lang={await getLocale()} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

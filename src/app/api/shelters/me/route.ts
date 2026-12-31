@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
+import { isAllowedImageUrl } from "@/lib/listing-rules";
 import { connectDB } from "@/lib/mongodb";
 import { ShelterProfile, Listing, Inquiry } from "@/lib/models";
 
@@ -49,12 +50,12 @@ export async function GET(req: NextRequest) {
 }
 
 const putSchema = z.object({
-  organization_name: z.string().trim().max(160).optional(),
+  organization_name: z.string().trim().min(2).max(160).optional(),
   bio_en: z.string().trim().max(3000).optional(),
   location_city: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(40).optional(),
-  website_url: z.string().trim().max(200).optional(),
-  cover_url: z.string().trim().max(400).optional(),
+  website_url: z.string().trim().max(200).refine((v) => v === "" || /^https?:\/\//i.test(v), "Start the address with https://").optional(),
+  cover_url: z.string().trim().max(500).refine((v) => v === "" || isAllowedImageUrl(v), "Unsupported image address").optional(),
 });
 
 export async function PUT(req: NextRequest) {

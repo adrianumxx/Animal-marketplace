@@ -1,16 +1,10 @@
+import type { Metadata } from "next";
+import { formatPrice } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { AdminUserManager } from "@/components/admin/user-manager";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
-import { SellerProfile, VetProfile, Listing, ListingDocument } from "@/lib/models";
-import { createNotification, notifyMatchingSavedSearches } from "@/lib/notifications";
-
-type ModerationData = {
-  sellers: Record<string, unknown>[];
-  vets: Record<string, unknown>[];
-  listings: Record<string, unknown>[];
-  documents: Record<string, unknown>[];
-};
+import { getModerationQueue, moderate, MODERATION_TARGETS, type ModerationTarget } from "@/lib/moderation";
 
 interface AdminPageProps {
   params: Promise<{ locale: string }>;
@@ -36,87 +30,43 @@ async function getAdminUserId() {
   }
 }
 
-function serialize(arr: Record<string, unknown>[]): Record<string, unknown>[] {
-  return arr.map((r) => ({ ...r, id: String(r._id) }));
-}
-
-async function getModerationData(): Promise<ModerationData> {
-  await connectDB();
-  const [sellers, vets, listings, documents] = await Promise.all([
-    SellerProfile.find({ verification_status: { $in: ["pending", "rejected"] } }).sort({ created_at: -1 }).limit(50).lean(),
-    VetProfile.find({ verification_status: { $in: ["pending", "rejected"] } }).sort({ created_at: -1 }).limit(50).lean(),
-    Listing.find({ status: { $in: ["pending_review", "archived"] } }).sort({ created_at: -1 }).limit(50)
-      .populate({ path: "seller_id", select: "business_name verification_status" }).lean(),
-    ListingDocument.find({ verified: false }).sort({ created_at: -1 }).limit(50)
-      .populate({ path: "seller_id", select: "business_name" }).lean(),
-  ]);
-
-  return {
-    sellers: serialize(sellers as Record<string, unknown>[]),
-    vets: serialize(vets as Record<string, unknown>[]),
-    listings: serialize(listings as Record<string, unknown>[]),
-    documents: serialize(documents as Record<string, unknown>[]),
-  };
-}
-
-async function moderate(formData: FormData) {
+async function submitDecision(formData: FormData) {
   "use server";
 
   const adminUserId = await getAdminUserId();
   if (!adminUserId) throw new Error("Forbidden");
 
-  const target = text(formData.get("target"));
+  const target = MODERATION_TARGETS.find((value) => value === formData.get("target"));
+  const action = formData.get("action");
   const id = text(formData.get("id"));
-  const action = text(formData.get("action"));
-  const notes = text(formData.get("notes")).trim();
-  if (!/^[a-f0-9]{24}$/i.test(id)) return;
+  if (!target || (action !== "approve" && action !== "reject") || !/^[a-f0-9]{24}$/i.test(id)) return;
 
   await connectDB();
-
-  if (target === "seller") {
-    const status = action === "approve" ? "verified" : "rejected";
-    const doc = await SellerProfile.findByIdAndUpdate(id, {
-      verification_status: status,
-      verification_notes: notes || null,
-      verified_at: status === "verified" ? new Date() : null,
-    }, { new: true }).lean<{ user_id?: unknown }>();
-    if (status === "verified" && doc?.user_id) {
-      await createNotification({ userId: String(doc.user_id), type: "verification", title: "Your seller profile is verified", body: "You can now publish listings.", link: "/dashboard" });
-    }
-  }
-
-  if (target === "vet") {
-    const status = action === "approve" ? "verified" : "rejected";
-    const doc = await VetProfile.findByIdAndUpdate(id, { verification_status: status }, { new: true }).lean<{ user_id?: unknown }>();
-    if (status === "verified" && doc?.user_id) {
-      await createNotification({ userId: String(doc.user_id), type: "verification", title: "Your vet profile is verified", body: "You now appear in the vet directory.", link: "/account" });
-    }
-  }
-
-  if (target === "listing") {
-    const status = action === "approve" ? "active" : "archived";
-    await Listing.findByIdAndUpdate(id, { status, published_at: status === "active" ? new Date() : null });
-    if (status === "active") await notifyMatchingSavedSearches(id);
-  }
-
-  if (target === "document") {
-    const verified = action === "approve";
-    await ListingDocument.findByIdAndUpdate(id, {
-      verified,
-      confidence: verified ? 100 : 0,
-      ai_notes: notes || (verified ? "Approved by admin" : "Rejected by admin"),
-    });
-  }
+  await moderate(target, id, action, text(formData.get("notes")).trim());
 
   revalidatePath("/[locale]/admin", "page");
 }
 
 function EmptyState({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-sm text-[rgba(232,228,221,0.45)]">
+    <div className="rounded-xl border border-[var(--t-border)] bg-[var(--t-fill)] p-4 text-sm text-[var(--t-text-muted)]">
       {label}
     </div>
   );
+}
+
+/** What the moderator has to see before deciding. */
+function reviewDetails(kind: string, row: Record<string, unknown>) {
+  if (kind === "documents") return { link: text(row.url) || undefined, linkLabel: "Open the document" };
+  if (kind === "listings") {
+    const images = (row.images as { url?: string }[] | undefined) ?? [];
+    const price = Number(row.price ?? 0);
+    const body = [price > 0 ? formatPrice(price, "en") : "For adoption", row.description ? localizedEn(row.description) : ""].filter(Boolean).join("\n");
+    return { image: images[0]?.url, body };
+  }
+  const website = text(row.website_url);
+  const body = [row.approval_number && `Approval number: ${row.approval_number}`, row.license_number && `Licence: ${row.license_number}`, row.phone && `Phone: ${row.phone}`].filter(Boolean).join("\n");
+  return { body, link: website || undefined, linkLabel: website };
 }
 
 function ModerationCard({
@@ -125,46 +75,56 @@ function ModerationCard({
   title,
   subtitle,
   status,
+  details,
 }: {
-  target: string;
+  target: ModerationTarget;
   id: string;
   title: string;
   subtitle: string;
   status: string;
+  details: { image?: string; body?: string; link?: string; linkLabel?: string };
 }) {
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-[var(--t-surface)] p-5">
+    <div className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-bold text-[var(--t-text)]">{title}</div>
-          <div className="mt-1 text-xs text-[rgba(232,228,221,0.42)]">{subtitle}</div>
+          <div className="mt-1 text-xs text-[var(--t-text-muted)]">{subtitle}</div>
         </div>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[rgba(232,228,221,0.55)]">
+        <span className="rounded-full border border-[var(--t-border)] bg-[var(--t-fill)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--t-text-muted)]">
           {status}
         </span>
       </div>
 
-      <form action={moderate} className="mt-4 grid gap-3">
+      {details.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={details.image} alt="" className="mt-4 h-40 w-full rounded-xl object-cover" />
+      )}
+      {details.body && <p className="mt-3 max-h-40 overflow-y-auto whitespace-pre-line text-sm text-[var(--t-text-secondary)]">{details.body}</p>}
+      {details.link && <a href={details.link} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-[var(--t-accent-text)] underline">{details.linkLabel}</a>}
+
+      <form action={submitDecision} className="mt-4 grid gap-3">
         <input type="hidden" name="target" value={target} />
         <input type="hidden" name="id" value={id} />
         <textarea
           name="notes"
           rows={2}
-          placeholder="Internal notes"
-          className="min-h-16 rounded-xl border border-white/[0.08] bg-[var(--t-bg)] px-3 py-2 text-sm text-[var(--t-text)] outline-none placeholder:text-[rgba(232,228,221,0.28)]"
+          aria-label={`Notes for ${title}`}
+          placeholder="Notes. For a listing, the owner reads them."
+          className="min-h-16 rounded-xl border border-[var(--t-border)] bg-[var(--t-bg)] px-3 py-2 text-sm text-[var(--t-text)] outline-none placeholder:text-[var(--t-text-muted)]"
         />
         <div className="flex gap-2">
           <button
             name="action"
             value="approve"
-            className="rounded-xl bg-[var(--color-accent-teal)] px-4 py-2 text-sm font-bold text-white transition hover:brightness-110"
+            className="btn-primary"
           >
             Approve
           </button>
           <button
             name="action"
             value="reject"
-            className="rounded-xl border border-white/[0.10] px-4 py-2 text-sm font-bold text-[rgba(232,228,221,0.72)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+            className="btn-secondary"
           >
             Reject
           </button>
@@ -174,67 +134,70 @@ function ModerationCard({
   );
 }
 
+export const metadata: Metadata = { title: "Moderation", robots: { index: false } };
+
 export default async function AdminPage({ params }: AdminPageProps) {
   const { locale } = await params;
   const adminUserId = await getAdminUserId();
 
   if (!adminUserId) {
     return (
-      <main className="min-h-screen bg-[var(--t-bg)] px-6 pt-28 text-[var(--t-text)]">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-white/[0.06] bg-[var(--t-surface)] p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-accent)]">Admin only</p>
+      <div className="min-h-screen bg-[var(--t-bg)] px-6 pt-10 text-[var(--t-text)]">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--t-accent-text)]">Admin only</p>
           <h1 className="mt-3 text-3xl font-bold">Moderation is protected</h1>
-          <p className="mt-3 text-sm text-[rgba(232,228,221,0.52)]">
+          <p className="mt-3 text-sm text-[var(--t-text-muted)]">
             Sign in with an admin account to review sellers, vets, listings and documents.
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
-  let data: ModerationData;
+  let data: Awaited<ReturnType<typeof getModerationQueue>>;
   try {
-    data = await getModerationData();
+    await connectDB();
+    data = await getModerationQueue();
   } catch (error) {
+    console.error(error);
     return (
-      <main className="min-h-screen bg-[var(--t-bg)] px-6 pt-28 text-[var(--t-text)]">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-white/[0.06] bg-[var(--t-surface)] p-8">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-accent)]">Supabase setup</p>
+      <div className="min-h-screen bg-[var(--t-bg)] px-6 pt-10 text-[var(--t-text)]">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--t-accent-text)]">Database</p>
           <h1 className="mt-3 text-3xl font-bold">Moderation data is unavailable</h1>
-          <p className="mt-3 text-sm text-[rgba(232,228,221,0.52)]">
-            {error instanceof Error ? error.message : "Connect Supabase environment variables to load the queue."}
+          <p className="mt-3 text-sm text-[var(--t-text-muted)]">
+            The database did not answer. Check the server log and reload the page.
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   const sections = [
-    { key: "sellers", title: "Seller verification", rows: data.sellers, empty: "No sellers waiting for review." },
-    { key: "vets", title: "Vet verification", rows: data.vets, empty: "No vets waiting for review." },
-    { key: "listings", title: "Listing review", rows: data.listings, empty: "No listings waiting for review." },
-    { key: "documents", title: "Document review", rows: data.documents, empty: "No documents waiting for review." },
+    { key: "sellers", target: "seller" as const, title: "Seller verification", rows: data.sellers, empty: "No sellers waiting for review." },
+    { key: "shelters", target: "shelter" as const, title: "Shelter verification", rows: data.shelters, empty: "No shelters waiting for review." },
+    { key: "vets", target: "vet" as const, title: "Vet verification", rows: data.vets, empty: "No vets waiting for review." },
+    { key: "listings", target: "listing" as const, title: "Listing review", rows: data.listings, empty: "No listings waiting for review." },
+    { key: "documents", target: "document" as const, title: "Document review", rows: data.documents, empty: "No documents waiting for review." },
   ];
 
   return (
-    <main className="min-h-screen bg-[var(--t-bg)] px-6 py-28 text-[var(--t-text)] sm:px-10 lg:px-20">
+    <div className="min-h-screen bg-[var(--t-bg)] px-6 py-8 text-[var(--t-text)] sm:px-10 lg:px-20">
       <div className="mx-auto max-w-[1760px]">
         <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-accent)]">PawTrust operations</p>
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--t-accent-text)]">PawTrust operations</p>
           <h1 className="mt-2 text-3xl font-black tracking-[-0.02em]">Moderation queue</h1>
-          <p className="mt-2 text-sm text-[rgba(232,228,221,0.48)]">
+          <p className="mt-2 text-sm text-[var(--t-text-muted)]">
             Review pending profiles, submitted listings and private listing documents.
           </p>
         </div>
-
-        <AdminUserManager />
 
         <div className="grid gap-6 xl:grid-cols-2">
           {sections.map((section) => (
             <section key={section.key} className="min-w-0">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-bold">{section.title}</h2>
-                <span className="text-xs text-[rgba(232,228,221,0.38)]">{section.rows.length} open</span>
+                <span className="text-xs text-[var(--t-text-muted)]">{section.rows.length} open</span>
               </div>
               <div className="grid gap-3">
                 {section.rows.length === 0 && <EmptyState label={section.empty} />}
@@ -246,7 +209,7 @@ export default async function AdminPage({ params }: AdminPageProps) {
                   const title =
                     section.key === "listings"
                       ? localizedEn(row.title)
-                      : text(row.business_name, text(row.name, "Untitled"));
+                      : text(row.business_name, text(row.organization_name, text(row.clinic_name, text(row.name, "Untitled"))));
                   const subtitle =
                     section.key === "documents"
                       ? `${text(row.name, "Document")} for ${text(seller?.business_name, "seller")}`
@@ -258,11 +221,12 @@ export default async function AdminPage({ params }: AdminPageProps) {
                   return (
                     <ModerationCard
                       key={id}
-                      target={section.key === "sellers" ? "seller" : section.key === "vets" ? "vet" : section.key === "listings" ? "listing" : "document"}
+                      target={section.target}
                       id={id}
                       title={title}
                       subtitle={subtitle}
                       status={status}
+                      details={reviewDetails(section.key, row)}
                     />
                   );
                 })}
@@ -271,10 +235,12 @@ export default async function AdminPage({ params }: AdminPageProps) {
           ))}
         </div>
 
-        <a href={`/${locale}/dashboard`} className="mt-8 inline-flex text-sm font-semibold text-[rgba(232,228,221,0.45)] hover:text-[var(--color-accent)]">
+        <div className="mt-10"><AdminUserManager /></div>
+
+        <a href={`/${locale}/dashboard`} className="mt-8 inline-flex text-sm font-semibold text-[var(--t-text-muted)] hover:text-[var(--t-accent-text)]">
           Back to dashboard
         </a>
       </div>
-    </main>
+    </div>
   );
 }

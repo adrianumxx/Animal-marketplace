@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseJson } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
+import { PUBLIC_LISTING_SUMMARY } from "@/lib/listing-format";
 import { connectDB } from "@/lib/mongodb";
 import { Favorite, Listing } from "@/lib/models";
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
     await connectDB();
     const favs = await Favorite.find({ user_id: user.userId })
       .sort({ created_at: -1 })
-      .populate({ path: "listing_id", populate: [{ path: "species_id" }, { path: "breed_id" }, { path: "seller_id" }] })
+      .populate({ path: "listing_id", select: PUBLIC_LISTING_SUMMARY, populate: [{ path: "species_id" }, { path: "breed_id" }, { path: "seller_id", select: "business_name slug" }] })
       .lean();
     return NextResponse.json({ favorites: favs });
   } catch (err) {

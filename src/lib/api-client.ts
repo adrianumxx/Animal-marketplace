@@ -1,4 +1,4 @@
-// Lightweight API client. Supabase cookie sessions are primary; Bearer token is kept as a transition fallback.
+// Lightweight API client. The session cookie is primary; the Bearer token is kept as a transition fallback.
 const BASE = "/api";
 
 function getToken(): string | null {
@@ -11,18 +11,38 @@ function authHeaders(): HeadersInit {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export const isSignedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
+
+/** Proxies and crashed servers answer with HTML, so a non-JSON body is an error and not an exception. */
+async function readBody<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data === null) throw new ApiError(data?.error ?? "The service is not responding. Try again shortly.", res.status);
+  return data as T;
+}
+
+export interface NamedOption { id: string; name_en: string; name_fr: string; name_nl: string }
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json", ...authHeaders(), ...(init?.headers ?? {}) },
     credentials: "same-origin",
     ...init,
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? "Request failed");
-  return data as T;
+  return readBody<T>(res);
 }
 
 export const api = {
+  catalog: {
+    species: () => request<{ species: NamedOption[] }>("/species"),
+    breeds:  (species_id: string) => request<{ breeds: NamedOption[] }>(`/breeds?species_id=${species_id}`),
+  },
   auth: {
     signup: (body: object) => request<{ token: string; user: AppUser; seller_id: string | null }>("/auth/signup", { method: "POST", body: JSON.stringify(body) }),
     login:  (body: object) => request<{ token: string; user: AppUser; seller_id: string | null }>("/auth/login",  { method: "POST", body: JSON.stringify(body) }),
@@ -67,9 +87,7 @@ export const api = {
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch(`${BASE}/upload`, { method: "POST", headers: authHeaders(), credentials: "same-origin", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed");
-      return data as { url: string };
+      return readBody<{ url: string }>(res);
     },
   },
   account: {
@@ -143,6 +161,7 @@ export interface AppUser {
 
 interface PopulatedListing {
   _id: string;
+  listing_type?: string;
   title?: Record<string, string>;
   price?: number;
   location_city?: string;
@@ -194,7 +213,7 @@ export interface ShelterDashboard {
   requests: { id: string; buyer_name: string; buyer_email: string; message: string; listing_title: string; created_at: string }[];
 }
 export interface VetProfileData {
-  id: string; clinic_name?: string; location_city?: string; phone?: string; website_url?: string;
+  id: string; slug?: string; verification_status?: string; clinic_name?: string; location_city?: string; phone?: string; website_url?: string;
   bio?: { en?: string }; services?: string[]; specializations?: string[]; languages?: string[];
   telemedicine?: boolean; accepts_new_patients?: boolean; avatar_url?: string;
   booking_url?: string;
@@ -245,7 +264,9 @@ export interface AdminUserRow {
 
 export interface Listing {
   id: string;
-  seller_id: string;
+  seller_id: string | null;
+  shelter_id: string | null;
+  listing_type: "sale" | "adoption";
   title: Record<string, string>;
   description: Record<string, string>;
   price: number;
@@ -253,8 +274,8 @@ export interface Listing {
   gender: string | null;
   age_weeks: number | null;
   color: string | null;
-  microchip_number: string | null;
-  passport_number: string | null;
+  microchipped: boolean;
+  microchip_number?: string | null;
   vaccinated: boolean;
   dewormed: boolean;
   vet_checked: boolean;
@@ -270,8 +291,8 @@ export interface Listing {
   images: { url: string; is_primary?: boolean }[];
   documents: { name: string; url: string; type: string }[];
   created_at: string;
-  species: { slug: string; name: Record<string, string> };
-  breed: { name: Record<string, string>; size?: string; energy_level?: string; good_with_kids?: boolean; good_with_other_pets?: boolean } | null;
+  species: { id: string; slug: string; name: Record<string, string> };
+  breed: { id: string; name: Record<string, string>; size?: string; energy_level?: string; good_with_kids?: boolean; good_with_other_pets?: boolean } | null;
   seller: Seller;
 }
 

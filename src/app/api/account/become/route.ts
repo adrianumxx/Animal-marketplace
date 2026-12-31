@@ -40,24 +40,26 @@ export async function POST(req: NextRequest) {
     const slug = `${slugify(name)}-${String(user._id).slice(-6)}`;
     let profileId: string | null = null;
 
-    // Self-serve free tiers, auto-verified in V1 (admin queue stays active for review/revoke).
+    // Self-serve free tiers, reviewed by an admin before anything goes public.
     if (capability === "seller") {
       const existing = await SellerProfile.findOne({ user_id: user._id }).select("_id").lean<{ _id: unknown }>();
       if (!existing) {
         const sp = await SellerProfile.create({
           user_id: user._id, business_name: name, slug, location_country: country,
-          tier: 0, has_breeder_profile: breeder, verification_status: "verified", verified_at: new Date(),
+          tier: 0, has_breeder_profile: breeder, verification_status: "pending",
         });
         profileId = String(sp._id);
       } else profileId = String(existing._id);
     } else if (capability === "shelter") {
-      const sp = await ShelterProfile.create({
-        user_id: user._id, organization_name: name, slug, location_country: country, verification_status: "verified",
+      const existing = await ShelterProfile.findOne({ user_id: user._id }).select("_id").lean<{ _id: unknown }>();
+      const sp = existing ?? await ShelterProfile.create({
+        user_id: user._id, organization_name: name, slug, location_country: country, verification_status: "pending",
       });
       profileId = String(sp._id);
     } else {
-      const vp = await VetProfile.create({
-        user_id: user._id, clinic_name: name, business_name: name, slug, location_country: country, verification_status: "verified",
+      const existing = await VetProfile.findOne({ user_id: user._id }).select("_id").lean<{ _id: unknown }>();
+      const vp = existing ?? await VetProfile.create({
+        user_id: user._id, clinic_name: name, business_name: name, slug, location_country: country, verification_status: "pending",
       });
       profileId = String(vp._id);
     }

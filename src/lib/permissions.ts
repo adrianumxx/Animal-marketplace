@@ -46,7 +46,8 @@ export interface PermissionContext {
 const has = (ctx: PermissionContext, cap: Capability) => ctx.capabilities.includes(cap);
 
 export function can(ctx: PermissionContext, action: Action): boolean {
-  if (ctx.role === "admin") return true;
+  // Admins can do everything except vouch for a sale that never happened.
+  if (ctx.role === "admin" && action !== "leave_review") return true;
 
   // Public floor — available to everyone, even unauthenticated.
   if (action === "view_public_listings" || action === "search") return true;

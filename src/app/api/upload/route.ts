@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
     await requireAuth(req);
     if (!hasCloudinary()) {
-      return NextResponse.json({ error: "Image storage not configured. Add Cloudinary keys to .env.local." }, { status: 503 });
+      return NextResponse.json({ error: "Photo uploads are not available yet" }, { status: 503 });
     }
 
     const form = await req.formData();

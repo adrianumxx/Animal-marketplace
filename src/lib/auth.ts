@@ -97,9 +97,9 @@ export async function getPermissionContext(req?: NextRequest): Promise<Permissio
     capabilities: caps,
     sellerTier: seller?.tier ?? 0,
     hasBreederProfile: seller?.has_breeder_profile ?? false,
-    sellerVerified: (seller?.verification_status ?? "verified") === "verified",
-    shelterVerified: (shelter?.verification_status ?? "verified") === "verified",
-    vetVerified: (vet?.verification_status ?? "verified") === "verified",
+    sellerVerified: seller?.verification_status === "verified",
+    shelterVerified: shelter?.verification_status === "verified",
+    vetVerified: vet?.verification_status === "verified",
     hasCompletedTransaction: false, // Safe Deal sprint will wire this
   };
 }

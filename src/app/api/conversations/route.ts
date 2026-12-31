@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
+import { CONVERSATION_POPULATE, providerName } from "@/lib/conversations";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
 
 function err(e: unknown) {
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
 
     const inquiries = await Inquiry.find({ $or: targetOr })
       .sort({ created_at: -1 })
-      .populate({ path: "listing_id", select: "title" })
+      .populate(CONVERSATION_POPULATE)
       .lean();
 
     const convos = await Promise.all(inquiries.map(async (q) => {
@@ -43,10 +44,10 @@ export async function GET(req: NextRequest) {
         listing_id: listing._id ? String(listing._id) : null,
         listing_title: listing._id ? (listing.title?.en ?? "Listing") : "Direct message",
         role: iAmBuyer ? "buyer" : "owner",
-        counterpart: iAmBuyer ? "Breeder" : q.buyer_name,
+        counterpart: iAmBuyer ? providerName(q) : q.buyer_name,
         last_message: last?.body ?? q.message,
         updated_at: last?.created_at ?? q.created_at,
-        unread,
+        unread: unread + (!iAmBuyer && q.status === "new" ? 1 : 0),
       };
     }));
 

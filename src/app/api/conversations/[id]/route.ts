@@ -4,6 +4,7 @@ import { parseJson } from "@/lib/api-guard";
 import { requireAuth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { Inquiry, Listing, SellerProfile, ShelterProfile, VetProfile, Message } from "@/lib/models";
+import { CONVERSATION_POPULATE, providerName } from "@/lib/conversations";
 import { createNotification } from "@/lib/notifications";
 
 async function profileOwner(Model: typeof SellerProfile | typeof ShelterProfile | typeof VetProfile, id: unknown): Promise<string | null> {
@@ -18,16 +19,14 @@ function err(e: unknown) {
 }
 
 async function ownerUserIdOf(listingId: unknown): Promise<string | null> {
-  const l = await Listing.findById(listingId).select("seller_id shelter_id").lean<{ seller_id?: unknown; shelter_id?: unknown }>();
-  if (!l) return null;
-  if (l.seller_id) { const sp = await SellerProfile.findById(l.seller_id).select("user_id").lean<{ user_id?: unknown }>(); return sp?.user_id ? String(sp.user_id) : null; }
-  if (l.shelter_id) { const shp = await ShelterProfile.findById(l.shelter_id).select("user_id").lean<{ user_id?: unknown }>(); return shp?.user_id ? String(shp.user_id) : null; }
-  return null;
+  const listing = await Listing.findById(listingId).select("seller_id shelter_id").lean<{ seller_id?: unknown; shelter_id?: unknown }>();
+  if (listing?.seller_id) return profileOwner(SellerProfile, listing.seller_id);
+  return profileOwner(ShelterProfile, listing?.shelter_id);
 }
 
 async function authorize(id: string, userId: string) {
   if (!/^[a-f0-9]{24}$/i.test(id)) return null;
-  const inquiry = await Inquiry.findById(id).populate({ path: "listing_id", select: "title" }).lean<Record<string, unknown>>();
+  const inquiry = await Inquiry.findById(id).populate(CONVERSATION_POPULATE).lean<Record<string, unknown>>();
   if (!inquiry) return null;
   const buyerUserId = inquiry.buyer_user_id ? String(inquiry.buyer_user_id) : null;
   let ownerUserId: string | null = null;
@@ -50,6 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     await Message.updateMany({ inquiry_id: id, sender_id: { $ne: user.userId }, read: false }, { $set: { read: true } });
+    if (!ctx.isBuyer) await Inquiry.updateOne({ _id: id, status: "new" }, { $set: { status: "read" } });
     const msgs = await Message.find({ inquiry_id: id }).sort({ created_at: 1 }).lean();
 
     const inq = ctx.inquiry;
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         id,
         listing_id: listing._id ? String(listing._id) : null,
         listing_title: listing._id ? (listing.title?.en ?? "Listing") : "Direct message",
-        counterpart: ctx.isBuyer ? "Provider" : (inq.buyer_name as string),
+        counterpart: ctx.isBuyer ? providerName(ctx.inquiry) : (inq.buyer_name as string),
       },
       messages: [
         { id: "root", body: inq.message as string, mine: ctx.isBuyer, created_at: inq.created_at },
@@ -83,6 +83,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const msg = await Message.create({ inquiry_id: id, sender_id: user.userId, body: parsed.body });
 
+    if (!ctx.isBuyer) await Inquiry.updateOne({ _id: id }, { $set: { status: "replied" } });
     const otherId = ctx.isBuyer ? ctx.ownerUserId : ctx.buyerUserId;
     if (otherId) {
       await createNotification({ userId: otherId, type: "inquiry", title: "New message", body: parsed.body.slice(0, 80), link: `/messages?c=${id}` });

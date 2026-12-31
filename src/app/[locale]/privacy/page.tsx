@@ -1,6 +1,6 @@
 import { LegalPage } from "@/components/legal/legal-page";
 
-export const metadata = { title: "Privacy Policy · PawTrust" };
+export const metadata = { title: "Privacy Policy" };
 
 export default async function PrivacyPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

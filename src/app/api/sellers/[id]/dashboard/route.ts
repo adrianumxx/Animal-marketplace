@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { SellerProfile, Listing, Inquiry } from "@/lib/models";
-import { formatListing } from "../../../listings/route";
+import { formatListing } from "@/lib/listing-format";
 
 const POPULATE = [{ path: "species_id" }, { path: "breed_id" }, { path: "seller_id" }];
 

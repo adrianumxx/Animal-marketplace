@@ -3,9 +3,10 @@ import { z } from "zod";
 import { parseJson, rateLimit } from "@/lib/api-guard";
 import { getAuthUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
+import { paymentsEnabled } from "@/lib/payments";
 import { Donation, ShelterProfile } from "@/lib/models";
 
-export const PLATFORM_FEE_RATE = 0.05; // PawTrust takes 5% of each donation
+const PLATFORM_FEE_RATE = 0.05; // PawTrust takes 5% of each donation
 
 const schema = z.object({
   shelter_id: z.string().regex(/^[a-f0-9]{24}$/i),
@@ -19,6 +20,11 @@ export async function POST(req: NextRequest) {
   try {
     const limited = rateLimit(req, "donations", { limit: 20, windowMs: 60_000 });
     if (limited) return limited;
+
+    // Without a payment step nothing is charged, so accepting a donation would mislead the donor.
+    if (!paymentsEnabled()) {
+      return NextResponse.json({ error: "Online donations are not available yet" }, { status: 503 });
+    }
 
     const parsed = await parseJson(req, schema);
     if (parsed instanceof NextResponse) return parsed;
